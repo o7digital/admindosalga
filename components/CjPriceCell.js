@@ -4,6 +4,7 @@ import { suggestCjPrice } from '@/lib/cjPricing.mjs';
 import { freightDeliveryRange } from '@/lib/variantFreight.mjs';
 import { sourceRevisionMap } from '@/lib/cjPublication.mjs';
 import { isPublishedCurrent } from '@/lib/productAlerts.mjs';
+import { needsWooListing, wooPublicationBlocker } from '@/lib/wooListing.mjs';
 
 export default function CjPriceCell({ product, onSaved, onPublished, disabled }) {
   const saved = product.cjPriceProposal?.currency === product.saleCurrency ? product.cjPriceProposal : null;
@@ -27,6 +28,8 @@ export default function CjPriceCell({ product, onSaved, onPublished, disabled })
     && Number(minDays) === saved.minDeliveryDays && Number(maxDays) === saved.maxDeliveryDays;
   const publishedCurrent = unchanged && isPublishedCurrent({ ...product, wooPricePublication: publication });
   const publicationBlocked = ['sending', 'unknown'].includes(publication?.state);
+  const listingBlocker = wooPublicationBlocker(product);
+  const pendingListing = needsWooListing(product);
 
   useEffect(() => {
     if (!touched.current) {
@@ -83,6 +86,7 @@ export default function CjPriceCell({ product, onSaved, onPublished, disabled })
   const save = async event => {
     event.preventDefault();
     const publish = event.nativeEvent.submitter?.value === 'publish';
+    if (publish && listingBlocker) { setError(listingBlocker); return; }
     setSaving(true); setError('');
     try {
       const proposal = await persistDraft();
@@ -91,9 +95,8 @@ export default function CjPriceCell({ product, onSaved, onPublished, disabled })
     finally { setSaving(false); }
   };
 
-  if (product.catalogIntake?.needsWooListing) return <td className="cj-price-cell"><p className="cj-price-note">Produit CJ importé. Listez-le d’abord dans WooCommerce pour ce marché depuis CJ. La synchronisation le rattachera automatiquement ici ; vous pourrez ensuite vérifier le transport et publier son prix.</p><a href="https://www.cjdropshipping.com/my.html#/products/connection" target="_blank" rel="noreferrer">Ouvrir CJ · produits de boutique</a></td>;
-
   return <td className="cj-price-cell"><form onSubmit={save} aria-label={`Update WooCommerce price for ${product.name}`}>
+    {listingBlocker && <p className="cj-price-note" role="status">{listingBlocker}{pendingListing && <> <a href="https://www.cjdropshipping.com/my.html#/products/connection" target="_blank" rel="noreferrer">Ouvrir CJ · produits de boutique</a></>}</p>}
     {(product.wooVariationCount || product.wooVariationIds?.length) > 0 && <small className="cj-price-note">Ce prix sera appliqué aux {product.wooVariationCount || product.wooVariationIds.length} variantes de ce produit.</small>}
     {product.wooVariationDrafts?.length > 0 && <details className="cj-price-note"><summary>Brouillons conservés par variante ({product.wooVariationDrafts.length})</summary>{product.wooVariationDrafts.map(item => <p key={item.id}>{item.sku} : {formatCurrency(item.proposal.price, item.proposal.currency)} · ancien brouillon, non publié par ce regroupement</p>)}</details>}
     <fieldset disabled={saving || suggesting || disabled}>
@@ -107,9 +110,9 @@ export default function CjPriceCell({ product, onSaved, onPublished, disabled })
       {suggesting && <small role="status">Hugging Face…</small>}
       {ai && <small role="status">{ai.provider === 'huggingface' ? 'Hugging Face' : 'Calcul de secours · sans IA'} · {ai.reason} · FX {ai.exchangeRate} ({ai.fxDate}){ai.providerError && <span> {ai.providerError}</span>}</small>}
       <button type="submit" value="draft" className="cj-save" disabled={unchanged}>{saving ? 'Enregistrement…' : unchanged ? 'Brouillon enregistré' : 'Enregistrer le brouillon'}</button>
-      {!publishedCurrent && <button type="submit" value="publish" className="cj-save" disabled={publicationBlocked}>{saving ? 'Publication…' : product.pendingSourceChanges ? 'Vérifier et republier ce prix' : unchanged ? 'Publier ce prix dans WooCommerce' : 'Enregistrer et publier dans WooCommerce'}</button>}
+      {!listingBlocker && !publishedCurrent && <button type="submit" value="publish" className="cj-save" disabled={publicationBlocked}>{saving ? 'Publication…' : product.pendingSourceChanges ? 'Vérifier et republier ce prix' : unchanged ? 'Publier ce prix dans WooCommerce' : 'Enregistrer et publier dans WooCommerce'}</button>}
     </fieldset>
-    <small className="cj-price-note" role="status">{unchanged ? (publishedCurrent ? 'Prix confirmé ci-dessous' : 'Brouillon enregistré · publication WooCommerce requise') : 'Prix saisi non publié · vérifiez les délais puis enregistrez ou publiez'}</small>
+    <small className="cj-price-note" role="status">{listingBlocker ? (unchanged ? 'Brouillon enregistré · conservé en attendant la fiche WooCommerce disponible' : 'Vous pouvez enregistrer ce prix en brouillon') : unchanged ? (publishedCurrent ? 'Prix confirmé ci-dessous' : 'Brouillon enregistré · publication WooCommerce requise') : 'Prix saisi non publié · vérifiez les délais puis enregistrez ou publiez'}</small>
     {publishedCurrent && <p role="status" className="woo-confirmation">✓ Confirmé dans WooCommerce : {formatCurrency(publication.price, publication.currency)}</p>}
     {publication && !publishedCurrent && publication.state !== 'woo_verified' && <p role="status" className="cj-price-note">{publication.message || 'Publication en cours ; ne renvoyez pas le prix.'}</p>}
     {saved && <small>Enregistré le {new Date(saved.savedAt).toLocaleString()}</small>}

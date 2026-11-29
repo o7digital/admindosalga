@@ -1,5 +1,6 @@
 import { cjCostSummary, parseCjPrice } from '@/lib/cjData.mjs';
 import { formatCurrency } from '@/lib/margins';
+import { needsWooListing } from '@/lib/wooListing.mjs';
 
 export function RailwayPriceCell({ product }) {
   const hasPrice = Number(product.salePrice) > 0;
@@ -10,7 +11,7 @@ export function RailwayPriceCell({ product }) {
       <small className="currency-source">Origine Railway : {formatCurrency(product.sourcePrice, product.sourceCurrency)}</small>
       <small className="currency-source">Final Railway : {formatCurrency(product.salePrice, product.saleCurrency)}</small>
       <small className={product.priceRegistry?.verified ? 'included' : 'danger-text'}>{product.priceRegistry?.verified ? '● Devise vérifiée par produit' : '⚠ Devise à vérifier'}</small>
-    </> : <small>{product.catalogIntake?.needsWooListing ? 'Brouillon CJ · à lister dans WooCommerce' : 'Prix de vente non renseigné'}</small>}
+    </> : <small>{needsWooListing(product) ? 'Brouillon · à lister dans WooCommerce pour ce marché' : 'Prix de vente non renseigné'}</small>}
     {product.priceImportRule === 'caps-native-mxn-v1' && <small className="currency-source native-price-rule">CAPS · prix natif MXN</small>}
     {product.currencyMismatch && <small className="danger-text">Expected {product.expectedStoreCurrency}</small>}
   </td>;

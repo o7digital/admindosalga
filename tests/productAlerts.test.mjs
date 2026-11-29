@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { productAudit, auditCatalogue, compareProductPriority, compareCataloguePriority, isPublishedCurrent, productRowClass } from '../lib/productAlerts.mjs';
+import { productAudit, auditCatalogue, compareProductPriority, compareCataloguePriority, isPublishedCurrent, productRowClass, catalogueMetrics } from '../lib/productAlerts.mjs';
 const base = { id: 'hoodie', saleCurrency: 'MXN', salePrice: 34, exchangeRate: 17.49, cjCostUsd: 6, shippingUsd: 2, shippingIncluded: true, stock: 20, pid: 'cj', minDeliveryDays: 7, maxDeliveryDays: 14, lastCjSyncAt: new Date().toISOString() };
 test('hoodie 34 MXN vs 6 USD is red and first, without changing its price', () => {
  const healthy = { ...base, id: 'healthy', salePrice: 220 };
@@ -98,4 +98,34 @@ test('shipping alerts use saved per-SKU quotes even when the parent shipping fie
  assert.ok(!productAudit(free).issues.some(issue => issue.code === 'missing-shipping'));
  assert.ok(productAudit({ ...base, shippingUsd: 0 }).issues.some(issue => issue.code === 'missing-shipping'));
  assert.ok(!productAudit({ ...base, shippingUsd: 0, shippingConfirmed: true }).issues.some(issue => issue.code === 'missing-shipping'));
+});
+
+test('historical US market drafts do not masquerade as broken live prices or stock', () => {
+ const draft = { ...base, id: 'railway-us-import-source', siteId: 'dosalga-usa', saleCurrency: 'USD', salePrice: 0, stock: 0,
+  marketImport: { status: 'pending_us_review', sourceWooProductId: 123 } };
+ const audit = productAudit(draft);
+ assert.equal(audit.critical, false);
+ assert.ok(audit.issues.some(issue => issue.code === 'pending-listing'));
+ assert.ok(!audit.issues.some(issue => ['missing-price', 'low-stock', 'low-margin'].includes(issue.code)));
+ assert.notEqual(productRowClass(draft), 'price-alert-row');
+ assert.deepEqual([draft, published, base].sort(compareCataloguePriority).map(p => p.id), ['hoodie', 'published', draft.id]);
+ const linked = { ...draft, id: 'wp-dosalga-usa-456' };
+ assert.equal(productAudit(linked).critical, true, 'a missing price is a real alert after WooCommerce linkage');
+});
+
+test('catalogue metrics distinguish listings and drafts and average only prices that can be sold', () => {
+ const live = { ...published, id: 'wp-dosalga-mexico-123' };
+ const draft = { ...base, id: 'railway-us-import-source', salePrice: 0, stock: 0,
+  marketImport: { status: 'pending_us_review' } };
+ const cj = { ...draft, id: 'cj-draft', marketImport: undefined, catalogIntake: { needsWooListing: true } };
+ const frozen = { ...live, id: 'wp-dosalga-mexico-124', wooFrozen: true };
+ const archive = { ...live, id: 'wp-dosalga-mexico-125', archived: true };
+ const metrics = catalogueMetrics([live, draft, cj, frozen, archive]);
+ assert.equal(metrics.total, 4);
+ assert.equal(metrics.wooListings, 2);
+ assert.equal(metrics.drafts, 2);
+ assert.equal(metrics.priced, 1);
+ assert.equal(metrics.included, 1);
+ assert.equal(metrics.averageMargin, catalogueMetrics([live]).averageMargin);
+ assert.equal(catalogueMetrics([draft, cj]).averageMargin, 0);
 });

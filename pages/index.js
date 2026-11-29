@@ -1,6 +1,7 @@
 import VariantFreight from '@/components/VariantFreight';
 import { freightShippingTotal } from '@/lib/variantFreight.mjs';
-import { productAudit, compareCataloguePriority, isPublishedCurrent, productRowClass } from '@/lib/productAlerts.mjs';
+import { productAudit, compareCataloguePriority, isPublishedCurrent, productRowClass, catalogueMetrics } from '@/lib/productAlerts.mjs';
+import { needsWooListing, wooListingIdentity } from '@/lib/wooListing.mjs';
 import { createCatalogueRefresher } from '@/lib/catalogueRefresh.mjs';
 import { createCatalogueReadGuard, retainCatalogueRows } from '@/lib/catalogueEditing.mjs';
 import { convertSourcePrice, normalizeWooPrice } from '@/lib/wooPricing.mjs';
@@ -519,12 +520,8 @@ export default function ProductControl({ user }) {
 
 
   const metrics = useMemo(() => {
-    const active = filtered.filter((product) => product.status !== 'archived');
-    const included = active.filter((product) => product.shippingIncluded).length;
-    const margins = active.map((product) => calculateProductMargin(product).marginRate);
-    const averageMargin = margins.length ? margins.reduce((sum, value) => sum + value, 0) / margins.length : 0;
-    const attention = active.filter(product => needsProductReview(product, productAudits.get(product))).length;
-    return { active: active.length, included, averageMargin, attention };
+    const attention = filtered.filter(product => !product.archived && needsProductReview(product, productAudits.get(product))).length;
+    return { ...catalogueMetrics(filtered), attention };
   }, [filtered, productAudits]);
 
   const routeSummary = useMemo(() => {
@@ -1009,9 +1006,9 @@ export default function ProductControl({ user }) {
             </>}
 
             {!isGrowthWorkspace && activeView !== 'Orders' && <div className="metrics">
-              <article><span>Active products</span><div className="metric-line"><strong>{metrics.active}</strong></div><small>Across both stores</small></article>
-              <article><span>Average margin</span><div className="metric-line"><strong>{formatPercent(metrics.averageMargin)}</strong></div><small>After included shipping</small></article>
-              <article><span>Shipping included</span><div className="metric-line"><strong>{metrics.active ? Math.round((metrics.included / metrics.active) * 100) : 0}%</strong></div><small>{metrics.included} of {metrics.active} products</small><div className="progress"><i style={{ width: `${metrics.active ? (metrics.included / metrics.active) * 100 : 0}%` }} /></div></article>
+              <article><span>Produits du catalogue</span><div className="metric-line"><strong>{metrics.total}</strong></div><small>{metrics.wooListings} fiches WooCommerce · {metrics.drafts} brouillons à lister</small></article>
+              <article><span>Average margin</span><div className="metric-line"><strong>{formatPercent(metrics.averageMargin)}</strong></div><small>{metrics.priced} produits avec prix · après transport inclus</small></article>
+              <article><span>Shipping included</span><div className="metric-line"><strong>{metrics.priced ? Math.round((metrics.included / metrics.priced) * 100) : 0}%</strong></div><small>{metrics.included} sur {metrics.priced} produits avec prix</small><div className="progress"><i style={{ width: `${metrics.priced ? (metrics.included / metrics.priced) * 100 : 0}%` }} /></div></article>
               <article className={`attention-card ${metrics.attention ? 'has-alerts' : ''}`} onClick={() => { setActiveView('Products'); selectProductTab('review'); }}><span>Needs attention</span><div className="metric-line"><strong>{metrics.attention}</strong><em>Review</em></div><small>Low stock, margin or CJ changes</small></article>
             </div>}
 
@@ -1078,7 +1075,7 @@ export default function ProductControl({ user }) {
 
             {activeView === 'Reporting & Analytics BI' && (
               <section className="mockup-board">
-                <article className="mockup-panel wide"><h2>BI command center</h2><div className="bi-metric-row"><div><span>Net margin monitor</span><strong>{formatPercent(metrics.averageMargin)}</strong></div><div><span>Products analyzed</span><strong>{metrics.active}</strong></div><div><span>Shipping alerts</span><strong>{routeSummary.reduce((sum, route) => sum + route.alerts, 0)}</strong></div></div><div className="bi-bars">{marginSummary.best.map(({ product, margin }) => <div key={product.id}><span>{product.name}</span><i style={{ width: `${Math.max(8, Math.min(100, margin.marginRate * 100))}%` }} /></div>)}</div></article>
+                <article className="mockup-panel wide"><h2>BI command center</h2><div className="bi-metric-row"><div><span>Net margin monitor</span><strong>{formatPercent(metrics.averageMargin)}</strong></div><div><span>Products analyzed</span><strong>{metrics.total}</strong></div><div><span>Shipping alerts</span><strong>{routeSummary.reduce((sum, route) => sum + route.alerts, 0)}</strong></div></div><div className="bi-bars">{marginSummary.best.map(({ product, margin }) => <div key={product.id}><span>{product.name}</span><i style={{ width: `${Math.max(8, Math.min(100, margin.marginRate * 100))}%` }} /></div>)}</div></article>
                 <article className="mockup-panel"><h2>Dashboards</h2><div className="kanban-row"><span>Sales by store</span><em>Planned</em></div><div className="kanban-row"><span>Margin snapshots</span><em>Planned</em></div><div className="kanban-row"><span>Best sellers</span><em>Planned</em></div><div className="kanban-row"><span>Sponsor ROI</span><em>Planned</em></div></article>
                 <article className="mockup-panel"><h2>Exports</h2><p>CSV and BI-ready datasets for products, orders, margins, stock, shipping, sponsors and socios once Postgres is connected.</p><button className="btn secondary report-action" onClick={exportCsv}><Icon name="upload" /> Export products CSV</button></article>
               </section>
@@ -1109,9 +1106,10 @@ export default function ProductControl({ user }) {
                     const percent = Math.round(margin.marginRate * 100);
                     const audit = productAudits.get(product);
                     const publishedCurrent = isPublishedCurrent(product);
+                    const pendingListing = needsWooListing(product);
                     return (
                       <tr key={product.id} className={productRowClass(product, audit)} onFocusCapture={retainWorkingCatalogue}>
-                        <td><div className="product-cell"><ProductVisual product={product} /><div><strong>{product.productUrl ? <a href={product.productUrl} target="_blank" rel="noreferrer">{product.name}</a> : product.name}</strong><span>{product.brand} · {product.sku}</span>{product.marketImport?.status === 'pending_us_review' && <small className="status review">Import MX · prix et livraison US à préparer{product.marketImport.sourceBlocked ? ' · source bloquée' : ''}</small>}<small className={`status ${product.wooFrozen ? 'blocked' : product.status === 'paused' || product.status === 'review' ? 'review' : product.stock <= 10 ? 'low-stock' : ''}`}>{product.wooFrozen ? 'Bloqué dans WooCommerce' : product.catalogIntake?.needsWooListing ? 'Brouillon CJ · à lister' : product.status}</small>{audit.issues.length > 0 && <small className="product-alert-reason">⚠ {audit.issues[0].message}</small>}<CatalogSources product={product} />{product.wooFrozen ? <span className="sale-blocked-badge">⛔ Vente bloquée</span> : !product.catalogIntake?.needsWooListing && <button type="button" className="block-sale-button" disabled={blockingProductId === product.id} onClick={() => blockProductSale(product)}>{blockingProductId === product.id ? 'Blocage…' : 'Bloquer la vente'}</button>}</div></div></td>
+                        <td><div className="product-cell"><ProductVisual product={product} /><div><strong>{product.productUrl ? <a href={product.productUrl} target="_blank" rel="noreferrer">{product.name}</a> : product.name}</strong><span>{product.brand} · {product.sku}</span>{product.marketImport?.status === 'pending_us_review' && <small className="status review">Import MX · prix et livraison US à préparer{product.marketImport.sourceBlocked ? ' · source bloquée' : ''}</small>}<small className={`status ${product.wooFrozen ? 'blocked' : product.status === 'paused' || product.status === 'review' ? 'review' : product.stock <= 10 ? 'low-stock' : ''}`}>{product.wooFrozen ? 'Bloqué dans WooCommerce' : pendingListing ? 'Brouillon · à lister dans WooCommerce' : product.status}</small>{audit.issues.length > 0 && <small className="product-alert-reason">⚠ {audit.issues[0].message}</small>}<CatalogSources product={product} />{product.wooFrozen ? <span className="sale-blocked-badge">⛔ Vente bloquée</span> : wooListingIdentity(product) && <button type="button" className="block-sale-button" disabled={blockingProductId === product.id} onClick={() => blockProductSale(product)}>{blockingProductId === product.id ? 'Blocage…' : 'Bloquer la vente'}</button>}</div></div></td>
                         <td><span className={`market-badge ${marketFor(product) === 'USA' ? 'usa' : 'mexico'}`}>{marketFor(product) !== 'Both' && <span className={`flag ${marketFor(product) === 'USA' ? 'us' : 'mx'}`} />}{marketFor(product)}</span></td>
                         <td className="shipping-cost-cell"><VariantFreight product={product} onUpdated={(id, freight) => setProducts(current => current.map(item => item.id === id ? { ...item, variantFreight: freight } : item))} /></td>
                         <RailwayPriceCell product={product} />

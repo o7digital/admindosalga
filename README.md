@@ -141,6 +141,16 @@ et les délais existants sont des estimations à vérifier, pas des données tem
 Les propositions sont enregistrées dans PostgreSQL (`store_listings.metadata.cjPriceProposal`)
 via `PUT /api/cj/price-proposal`, par fiche et par marché. Les imports WooCommerce et
 synchronisations CJ les préservent. Elles figurent également dans l'export CSV.
+Les brouillons CJ et les anciens imports MX vers US sans identifiant WooCommerce
+du marché cible restent enregistrables, mais ne proposent pas de publication ni de
+blocage de vente. La fiche doit être listée dans la boutique cible depuis CJ, puis
+rattachée par la synchronisation. Le prix déjà saisi est conservé. Une tentative API
+directe retourne un conflit 409 explicite avant tout appel WooCommerce ou écriture
+de prix Railway ; un identifiant MX d'origine ne sert jamais à publier aux US.
+Ces brouillons restent après les fiches WooCommerce dans le classement et ne sont
+pas signalés comme des ventes sans prix ou du stock épuisé. Les compteurs distinguent
+le catalogue, les fiches WooCommerce et les brouillons à lister ; la marge moyenne et
+le transport inclus excluent les brouillons sans fiche, les prix absents et les ventes bloquées.
 Le bouton enregistre un brouillon. « Review & update WooCommerce » met ensuite à jour le
 produit simple ou toutes ses variations dans la boutique correspondante, puis relit chaque
 prix pour le vérifier. Cette opération ne modifie jamais CJ.

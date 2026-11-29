@@ -103,3 +103,42 @@ test('source changes require review without claiming that the confirmed WooComme
   assert.match(sale, /Données source à revérifier/);
   assert.doesNotMatch(sale, /non publié/);
 });
+
+test('the screenshot US draft keeps its saved price and offers a concrete listing step instead of a failing publish action', () => {
+  const product = { id: 'railway-us-import-source', name: 'Mens Casual Slim-fit Jacquard Knit',
+    siteId: 'dosalga-usa', saleCurrency: 'USD', salePrice: 0,
+    marketImport: { status: 'pending_us_review', sourceWooProductId: 123 },
+    cjPriceProposal: { price: 30, currency: 'USD', savedAt: '2026-11-28T20:39:58Z',
+      shippingIncluded: true, minDeliveryDays: 5, maxDeliveryDays: 11 } };
+  const html = render(CjPriceCell, { product });
+  assert.match(html, /value="30"/);
+  assert.match(html, /Aucune fiche WooCommerce US liée/);
+  assert.match(html, /Ouvrir CJ/);
+  assert.match(html, /value="draft"/);
+  assert.doesNotMatch(html, /value="publish"/);
+  assert.doesNotMatch(html, /publication WooCommerce requise/);
+  assert.match(render(RailwayPriceCell, { product }), /Brouillon · à lister/);
+
+  const linked = render(CjPriceCell, { product: { ...product, id: 'wp-dosalga-usa-456' } });
+  assert.match(linked, /value="30"/);
+  assert.match(linked, /value="publish"/);
+  assert.doesNotMatch(linked, /Aucune fiche WooCommerce/);
+});
+
+test('CJ drafts can retain a manual price without showing a WooCommerce publication action', () => {
+  const product = { id: 'cj-dosalga-mexico-123', name: 'CJ draft', siteId: 'dosalga-mexico', saleCurrency: 'MXN',
+    salePrice: 0, catalogIntake: { needsWooListing: true } };
+  const html = render(CjPriceCell, { product });
+  assert.match(html, /value="draft"/);
+  assert.doesNotMatch(html, /value="publish"/);
+  assert.match(html, /Aucune fiche WooCommerce MX liée/);
+});
+
+test('linked products keep their publication action while frozen and archived products keep only draft editing', () => {
+  const product = { id: 'wp-dosalga-mexico-123', name: 'Shirt', saleCurrency: 'MXN', salePrice: 350 };
+  assert.match(render(CjPriceCell, { product }), /value="publish"/);
+  for (const state of [{ wooFrozen: true }, { archived: true }]) {
+    const html = render(CjPriceCell, { product: { ...product, ...state } });
+    assert.doesNotMatch(html, /value="publish"/);
+  }
+});
