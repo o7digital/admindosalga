@@ -5,8 +5,11 @@ import { freightDeliveryRange } from '@/lib/variantFreight.mjs';
 import { sourceRevisionMap } from '@/lib/cjPublication.mjs';
 import { isPublishedCurrent } from '@/lib/productAlerts.mjs';
 import { needsWooListing, wooPublicationBlocker } from '@/lib/wooListing.mjs';
+import { useAdminSession } from '@/lib/adminSessionContext';
+import { isSessionError } from '@/lib/sessionFetch.mjs';
 
 export default function CjPriceCell({ product, onSaved, onPublished, disabled }) {
+  const { request: apiFetch, expired: sessionExpired } = useAdminSession();
   const saved = product.cjPriceProposal?.currency === product.saleCurrency ? product.cjPriceProposal : null;
   const delivery = freightDeliveryRange(product);
   const [shippingIncluded, setShippingIncluded] = useState(saved?.shippingIncluded ?? product.shippingIncluded ?? true);
@@ -47,20 +50,20 @@ export default function CjPriceCell({ product, onSaved, onPublished, disabled })
   const suggestAi = async () => {
     setSuggesting(true); setError('');
     try {
-      const response = await fetch('/api/ai/price-suggestion', {
+      const response = await apiFetch('/api/ai/price-suggestion', {
         method: 'POST', headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ productId: product.id, shippingIncluded }),
       });
       const result = await response.json();
       if (!response.ok) throw new Error(result.message || 'Sugerencia no disponible.');
       touched.current = true; setPrice(result.price); setAi(result);
-    } catch (failure) { setError(failure.message); }
+    } catch (failure) { if (!isSessionError(failure)) setError(failure.message); }
     finally { setSuggesting(false); }
   };
 
   const persistDraft = async () => {
     if (unchanged) return saved;
-    const response = await fetch('/api/cj/price-proposal', {
+    const response = await apiFetch('/api/cj/price-proposal', {
       method: 'PUT', headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ productId: product.id, price: Number(price), currency: product.saleCurrency,
         shippingIncluded, minDeliveryDays: Number(minDays), maxDeliveryDays: Number(maxDays) }),
@@ -73,7 +76,7 @@ export default function CjPriceCell({ product, onSaved, onPublished, disabled })
     return result.proposal;
   };
   const publishDraft = async proposal => {
-    const response = await fetch('/api/woocommerce/publish-price', {
+    const response = await apiFetch('/api/woocommerce/publish-price', {
       method: 'POST', headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ productId: product.id, savedAt: proposal.savedAt, confirmAllVariants: true,
         reviewedSourceRevisions: sourceRevisionMap(product.catalogSources) }),
@@ -91,7 +94,7 @@ export default function CjPriceCell({ product, onSaved, onPublished, disabled })
     try {
       const proposal = await persistDraft();
       if (publish) await publishDraft(proposal);
-    } catch (failure) { setError(failure.message); }
+    } catch (failure) { if (!isSessionError(failure)) setError(failure.message); }
     finally { setSaving(false); }
   };
 
@@ -99,7 +102,7 @@ export default function CjPriceCell({ product, onSaved, onPublished, disabled })
     {listingBlocker && <p className="cj-price-note" role="status">{listingBlocker}{pendingListing && <> <a href="https://www.cjdropshipping.com/my.html#/products/connection" target="_blank" rel="noreferrer">Abrir CJ · productos de la tienda</a></>}</p>}
     {(product.wooVariationCount || product.wooVariationIds?.length) > 0 && <small className="cj-price-note">Este precio se aplicará a las {product.wooVariationCount || product.wooVariationIds.length} variantes de este producto.</small>}
     {product.wooVariationDrafts?.length > 0 && <details className="cj-price-note"><summary>Borradores conservados por variante ({product.wooVariationDrafts.length})</summary>{product.wooVariationDrafts.map(item => <p key={item.id}>{item.sku} : {formatCurrency(item.proposal.price, item.proposal.currency)} · borrador anterior, no publicado por esta agrupación</p>)}</details>}
-    <fieldset disabled={saving || suggesting || disabled}>
+    <fieldset disabled={saving || suggesting || disabled || sessionExpired}>
       <label>Precio WooCommerce · {product.saleCurrency}<input aria-label={`Precio WooCommerce de ${product.name}`} type="number" min="0.01" max="99999999.99" step="0.01" required value={price} onChange={event => { touched.current = true; setAi(null); setPrice(event.target.value); }} /></label>
       <label className="cj-shipping-choice"><input type="checkbox" checked={shippingIncluded} onChange={event => { touched.current = true; setAi(null); setShippingIncluded(event.target.checked); }} />{shippingIncluded ? 'Envío incluido' : 'Envío cobrado por separado'}</label>
       <div className="cj-eta"><label>Plazo mínimo · días<input aria-label={`Plazo mínimo de entrega de ${product.name}`} type="number" min="1" max="365" step="1" required value={minDays} onChange={event => { etaTouched.current = true; setMinDays(event.target.value); }} /></label><label>Plazo máximo · días<input aria-label={`Plazo máximo de entrega de ${product.name}`} type="number" min={Number(minDays) || 1} max="365" step="1" required value={maxDays} onChange={event => { etaTouched.current = true; setMaxDays(event.target.value); }} /></label></div>

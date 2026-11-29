@@ -48,6 +48,14 @@ Sans clés Clerk, les formulaires affichent une indisponibilité et les API refu
 l’accès (503). Les anciens cookies et endpoints de connexion PostgreSQL sont retirés ;
 les anciennes tables restent en base pour conserver l’historique des migrations.
 
+Si une API refuse la session (401), le navigateur demande une fois un jeton Clerk
+à jour et retente uniquement cette requête refusée, avec le même contenu. Une erreur
+réseau ou une réponse 5xx ne relance jamais une écriture. Si le renouvellement échoue,
+les appels API sont suspendus et une invitation en espagnol propose une connexion dans
+un autre onglet. Le catalogue et les formulaires restent montés pour conserver les
+saisies. Au retour dans l’onglet, un contrôle en lecture seule de `/api/auth/session`
+doit réussir avant de reprendre les appels et le rafraîchissement du catalogue.
+
 `DATABASE_URL` et `DATABASE_URL_NON_POOLING` restent nécessaires au catalogue et aux
 scripts de base de données. Vérifications : `npm test`, `npm run build`, puis
 `AUTH_TEST_BASE_URL=http://localhost:3000 npm run test:auth` contre l’application lancée.

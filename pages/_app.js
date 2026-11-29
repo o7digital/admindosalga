@@ -1,5 +1,6 @@
 import { ClerkProvider } from '@clerk/nextjs';
 import { esMX } from '@clerk/localizations';
+import AdminSessionProvider from '@/components/AdminSessionProvider';
 import '@/styles/globals.css';
 
 export default function App({ Component, pageProps }) {
@@ -20,7 +21,7 @@ export default function App({ Component, pageProps }) {
       afterSignOutUrl="/sign-in"
       appearance={{ variables: { colorPrimary: '#ef0010', borderRadius: '0.5rem', fontFamily: 'Arial, Helvetica, sans-serif' } }}
     >
-      <Component {...pageProps} />
+      <AdminSessionProvider><Component {...pageProps} /></AdminSessionProvider>
     </ClerkProvider>
   );
 }

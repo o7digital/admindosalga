@@ -2,8 +2,11 @@ import { useEffect, useId, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { freightRouteAmounts, variantFreightSummary } from '@/lib/variantFreight.mjs';
 import { calculateProductMargin, formatCurrency, formatPercent } from '@/lib/margins';
+import { useAdminSession } from '@/lib/adminSessionContext';
+import { isSessionError } from '@/lib/sessionFetch.mjs';
 
 export default function VariantFreight({ product, onUpdated }) {
+  const { request: apiFetch } = useAdminSession();
   const running = useRef(false);
   const dialog = useRef(null);
   const opener = useRef(null);
@@ -30,7 +33,7 @@ export default function VariantFreight({ product, onUpdated }) {
   const summary = variantFreightSummary(product);
   const methods = [...new Set(freight?.variants?.flatMap(item => item.routes?.map(route => route.method) || []) || [])];
   const request = async (body, attempt = 0) => {
-    const response = await fetch('/api/cj/variant-freight', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ productId: product.id, ...body }) });
+    const response = await apiFetch('/api/cj/variant-freight', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ productId: product.id, ...body }) });
     const result = await response.json();
     if (response.status === 429 && result.retryable && attempt < 2) {
       setProgress('CJ ocupado · reintentando…');
@@ -56,14 +59,14 @@ export default function VariantFreight({ product, onUpdated }) {
         setProgress(`${index + 1}/${pending.length}`);
         await request({ action: 'quote', vid: variant.vid, capturedAt: session.capturedAt });
       }
-    } catch (failure) { setError(failure.message); }
+    } catch (failure) { if (!isSessionError(failure)) setError(failure.message); }
     finally { running.current = false; setBusy(false); setProgress(''); }
   };
   const syncLabel = busy ? `Cotizaciones CJ ${progress}` : freight?.variants?.some(variant => !variant.quotedAt) ? 'Reanudar las cotizaciones CJ' : summary ? 'Actualizar las cotizaciones CJ' : 'Cargar las cotizaciones CJ';
   const changeMethod = async (method, vid) => {
     setBusy(true); setError('');
     try { await request({ action: 'method', method, ...(vid ? { vid } : {}), capturedAt: freight.capturedAt }); }
-    catch (failure) { setError(failure.message); }
+    catch (failure) { if (!isSessionError(failure)) setError(failure.message); }
     finally { setBusy(false); }
   };
   const feedback = <>{error && <p className="danger-text" role="alert">{error}</p>}{actionUrl && <a href={actionUrl} target="_blank" rel="noreferrer">Reactivar el acceso API en CJ</a>}</>;

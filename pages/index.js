@@ -3,6 +3,8 @@ import { freightShippingTotal } from '@/lib/variantFreight.mjs';
 import { productAudit, compareCataloguePriority, isPublishedCurrent, productRowClass, catalogueMetrics } from '@/lib/productAlerts.mjs';
 import { needsWooListing, wooListingIdentity } from '@/lib/wooListing.mjs';
 import { canRetainCatalogueRow, catalogueTabCounts, matchesCatalogueTab } from '@/lib/catalogueView.mjs';
+import { useAdminSession } from '@/lib/adminSessionContext';
+import { isSessionError, SESSION_EXPIRED_MESSAGE } from '@/lib/sessionFetch.mjs';
 import { createCatalogueRefresher } from '@/lib/catalogueRefresh.mjs';
 import { applyWooPricePublication, createCatalogueReadGuard, retainCatalogueRows } from '@/lib/catalogueEditing.mjs';
 import { convertSourcePrice, normalizeWooPrice } from '@/lib/wooPricing.mjs';
@@ -272,6 +274,7 @@ function SociosDashboard({ market, notify }) {
 }
 
 export default function ProductControl({ user }) {
+  const { request: apiFetch } = useAdminSession();
   const [storedProducts, setStoredProducts] = useState([]);
   const catalogueReadGuard = useRef(null);
   if (!catalogueReadGuard.current) catalogueReadGuard.current = createCatalogueReadGuard();
@@ -311,7 +314,8 @@ export default function ProductControl({ user }) {
   const [oliviaLoading, setOliviaLoading] = useState(false);
   const [oliviaReport, setOliviaReport] = useState(null);
   const [toast, setToast] = useState('');
-  const [error, setError] = useState('');
+  const [error, setActionError] = useState('');
+  const setError = message => setActionError(message === SESSION_EXPIRED_MESSAGE ? '' : message);
   const [competitorEditor, setCompetitorEditor] = useState(null);
   const [savingCompetitor, setSavingCompetitor] = useState(false);
   const [blockingProductId, setBlockingProductId] = useState('');
@@ -347,7 +351,7 @@ export default function ProductControl({ user }) {
   };
 
   const fetchProducts = () => catalogueReadGuard.current.read(async () => {
-    const response = await fetch(`/api/products?fresh=${Date.now()}`, { cache: 'no-store' });
+    const response = await apiFetch(`/api/products?fresh=${Date.now()}`, { cache: 'no-store' });
     const result = await response.json();
     if (!response.ok) throw new Error(result.message || 'No se pudieron cargar los productos.');
     let nextProducts = Array.isArray(result.products) ? result.products : [];
@@ -367,7 +371,7 @@ export default function ProductControl({ user }) {
       catalogRefresher.current = createCatalogueRefresher({
         loadProducts,
         importProducts: async () => {
-          const response = await fetch('/api/wp/intake', { method: 'POST' });
+          const response = await apiFetch('/api/wp/intake', { method: 'POST' });
           const result = await response.json();
           if (!response.ok) throw new Error(result.message || 'No se pudieron importar los productos nuevos.');
           return result;
@@ -379,14 +383,15 @@ export default function ProductControl({ user }) {
   };
 
   const loadCjConnection = async () => {
-    const response = await fetch('/api/cj/status', { cache: 'no-store' });
+    const response = await apiFetch('/api/cj/status', { cache: 'no-store' });
     const result = await response.json();
+    if (!response.ok) throw new Error(result.message || 'No se pudo verificar la conexión CJ.');
     setCjConnection(result);
     return result;
   };
 
   const loadWpSyncStatus = async () => {
-    const response = await fetch('/api/wp/status', { cache: 'no-store' });
+    const response = await apiFetch('/api/wp/status', { cache: 'no-store' });
     const result = await response.json();
     if (response.ok) {
       setWpSyncStatus(result.sync);
@@ -399,7 +404,7 @@ export default function ProductControl({ user }) {
     setSyncingCatalog(true);
     setError('');
     try {
-      const response = await fetch('/api/catalog/sync', { method: 'POST' });
+      const response = await apiFetch('/api/catalog/sync', { method: 'POST' });
       const result = await response.json();
       if (!response.ok) throw new Error(result.message || 'Sincronización no disponible.');
       await refreshCatalog();
@@ -411,6 +416,7 @@ export default function ProductControl({ user }) {
   useEffect(() => {
     refreshCatalog().catch((loadError) => setError(loadError.message || 'No se pudieron cargar los productos.'));
     loadCjConnection().catch((loadError) => {
+      if (isSessionError(loadError)) return;
       setCjConnection({ configured: true, connected: false, mode: 'error', message: loadError.message });
     });
     loadWpSyncStatus().catch(() => {});
@@ -425,10 +431,12 @@ export default function ProductControl({ user }) {
     const interval = window.setInterval(refreshFromRailway, 30000);
     window.addEventListener('focus', refreshFromRailway);
     document.addEventListener('visibilitychange', refreshFromRailway);
+    window.addEventListener('dosalga-session-restored', refreshFromRailway);
     return () => {
       window.clearInterval(interval);
       window.removeEventListener('focus', refreshFromRailway);
       document.removeEventListener('visibilitychange', refreshFromRailway);
+      window.removeEventListener('dosalga-session-restored', refreshFromRailway);
     };
   }, []);
 
@@ -437,7 +445,7 @@ export default function ProductControl({ user }) {
     const refreshOfficialRate = async () => {
       if (document.visibilityState !== 'visible') return;
       try {
-        const response = await fetch('/api/exchange-rate', { cache: 'no-store' });
+        const response = await apiFetch('/api/exchange-rate', { cache: 'no-store' });
         const result = await response.json();
         if (!response.ok || !(result.rate > 0)) throw new Error(result.message || 'DOF no disponible');
         if (active) setFx(result);
@@ -461,7 +469,7 @@ export default function ProductControl({ user }) {
     setOrdersLoading(true);
     setError('');
     try {
-      const response = await fetch('/api/orders', { cache: 'no-store' });
+      const response = await apiFetch('/api/orders', { cache: 'no-store' });
       const result = await response.json();
       if (!response.ok) throw new Error(result.message || 'No se pudieron cargar los pedidos WooCommerce.');
       setOrders(result.orders || []);
@@ -596,7 +604,7 @@ export default function ProductControl({ user }) {
     setPricingRulesLoading(true);
     setError('');
     try {
-      const response = await fetch('/api/pricing-rules', { cache: 'no-store' });
+      const response = await apiFetch('/api/pricing-rules', { cache: 'no-store' });
       const result = await response.json();
       if (!response.ok) throw new Error(result.message || 'No se pudieron cargar las reglas de precios.');
       setPricingRules(result.rules || []);
@@ -614,7 +622,7 @@ export default function ProductControl({ user }) {
     setSavingPricingRule(true);
     setError('');
     try {
-      const response = await fetch('/api/pricing-rules', {
+      const response = await apiFetch('/api/pricing-rules', {
         method: 'PUT',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(pricingRuleDraft),
@@ -636,7 +644,7 @@ export default function ProductControl({ user }) {
     setRepairingCaps(true);
     setError('');
     try {
-      const response = await fetch('/api/woocommerce/repair-category-currency', {
+      const response = await apiFetch('/api/woocommerce/repair-category-currency', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ market: 'MX', categorySlug: 'caps' }),
@@ -680,7 +688,7 @@ export default function ProductControl({ user }) {
     setSavingCompetitor(true);
     setError('');
     try {
-      const response = await fetch('/api/competitors', {
+      const response = await apiFetch('/api/competitors', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
@@ -724,7 +732,7 @@ export default function ProductControl({ user }) {
   const saveProduct = async (event) => {
     event.preventDefault();
     setError('');
-    const response = await fetch('/api/products', {
+    const response = await apiFetch('/api/products', {
       method: editingProduct.id ? 'PUT' : 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ ...editingProduct, editor: editorName() }),
@@ -740,7 +748,12 @@ export default function ProductControl({ user }) {
   };
 
   const archiveProduct = async (product) => {
-    await fetch(`/api/products?id=${encodeURIComponent(product.id)}`, { method: 'DELETE' });
+    const response = await apiFetch(`/api/products?id=${encodeURIComponent(product.id)}`, { method: 'DELETE' });
+    if (!response.ok) {
+      const result = await response.json();
+      setError(result.message || 'No se pudo archivar el producto.');
+      return;
+    }
     await loadProducts();
     notify('Producto archivado');
   };
@@ -749,7 +762,7 @@ export default function ProductControl({ user }) {
     setError('');
     setBlockingProductId(product.id);
     try {
-      const response = await fetch('/api/woocommerce/block-sale', {
+      const response = await apiFetch('/api/woocommerce/block-sale', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ productId: product.id }),
@@ -766,7 +779,7 @@ export default function ProductControl({ user }) {
   };
 
   const importCj = async () => {
-    const response = await fetch('/api/cj/products', {
+    const response = await apiFetch('/api/cj/products', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ query: editingProduct.cjProductUrl || editingProduct.pid || editingProduct.cjSku, destination: editingProduct.shippingDestination }),
@@ -825,7 +838,7 @@ export default function ProductControl({ user }) {
 
       for (let offset = 0; offset < targets.length; offset += cjBatchSize) {
         const batch = targets.slice(offset, offset + cjBatchSize);
-        const response = await fetch('/api/cj/sync', {
+        const response = await apiFetch('/api/cj/sync', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({
@@ -860,7 +873,7 @@ export default function ProductControl({ user }) {
     setImportingWp(true);
     setError('');
     try {
-      const response = await fetch('/api/wp/import', { method: 'POST' });
+      const response = await apiFetch('/api/wp/import', { method: 'POST' });
       const result = await response.json();
       if (!response.ok) throw new Error(result.message || 'No se pudo importar desde WordPress.');
       const importedProducts = (result.products || []).map(normalizeProduct);
@@ -899,7 +912,7 @@ export default function ProductControl({ user }) {
     setOliviaLoading(true);
     setError('');
     try {
-      const response = await fetch('/api/ai/olivia-one', { method: 'POST' });
+      const response = await apiFetch('/api/ai/olivia-one', { method: 'POST' });
       const result = await response.json();
       if (!response.ok) throw new Error(result.message || 'No se pudo realizar el análisis de Olivia One.');
       setOliviaReport(result);

@@ -6,6 +6,7 @@ import { fileURLToPath } from 'node:url';
 import React from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import babel from 'next/dist/compiled/babel/core.js';
+import { AdminSessionContext } from '../lib/adminSessionContext.js';
 
 const loadComponent = file => {
   const url = new URL(`../components/${file}.js`, import.meta.url);
@@ -33,6 +34,17 @@ test('the grouped price editor explains all-variation publication and keeps old 
   assert.match(html, /PANTS-XL/);
   assert.match(html, /395\.00/);
   assert.match(html, /value="295"/);
+});
+
+test('an expired session keeps the price draft on screen while disabling publication', () => {
+  const product = { id: 'wp-dosalga-mexico-123', name: 'Camisa', saleCurrency: 'MXN', salePrice: 350,
+    cjPriceProposal: { price: 420, currency: 'MXN', savedAt: 'saved', minDeliveryDays: 7, maxDeliveryDays: 14 } };
+  const html = renderToStaticMarkup(React.createElement(AdminSessionContext.Provider, { value: { expired: true } },
+    React.createElement(CjPriceCell, { product })));
+  assert.match(html, /<fieldset disabled=""/);
+  assert.match(html, /aria-label="Precio WooCommerce de Camisa"[^>]*value="420"/);
+  assert.match(html, /value="7"/);
+  assert.match(html, /value="14"/);
 });
 
 test('catalogue renders saved shipping and CJ variant costs when the parent fields are zero', () => {

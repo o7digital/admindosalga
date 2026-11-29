@@ -549,6 +549,11 @@ button.insight-row:hover { color: var(--red-dark); }
 .sale-blocked-row > td { background: #f3f4f6; }
 .sale-blocked-row:hover > td { background: #e9ebee; }
 .sale-blocked-row > td:first-child { border-left: 4px solid #7b818b; }
+.session-recovery { position: fixed; z-index: 2000; right: 20px; bottom: 20px; width: min(600px, calc(100vw - 40px)); padding: 20px; border: 1px solid #b98523; border-radius: 10px; background: #fff8e8; color: #533c13; box-shadow: 0 8px 28px #0002; font-size: 16px; }
+.session-recovery p { line-height: 1.5; }
+.session-recovery > div { display: flex; gap: 12px; flex-wrap: wrap; align-items: center; }
+.session-recovery a, .session-recovery button { padding: 10px 14px; border: 1px solid #906c2c; border-radius: 6px; font: inherit; color: #533c13; background: white; }
+.session-recovery a { background: #533c13; color: white; text-decoration: none; }
 .product-cell .product-alert-reason { white-space: normal; max-width: 245px; line-height: 1.5; font-size: 10px; }
 .number .usd-equivalent { font-size: 11px; font-weight: 700; color: #30343a; }
 .audit-item { padding: 15px; margin: 12px 0; border: 1px solid #ddd; border-radius: 6px; }
