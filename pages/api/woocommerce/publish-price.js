@@ -7,7 +7,7 @@ import { wooPublicationBlocker } from '@/lib/wooListing.mjs';
 export const config = { maxDuration: 60 };
 
 async function handler(req, res) {
-  if (!['GET', 'POST'].includes(req.method)) return res.status(405).json({ message: 'Method not allowed' });
+  if (!['GET', 'POST'].includes(req.method)) return res.status(405).json({ message: 'Método no permitido' });
   if (!databaseIsAvailable()) return res.status(503).json({ message: 'PostgreSQL is required.' });
 
   let operation;
@@ -19,7 +19,7 @@ async function handler(req, res) {
     const blocker = wooPublicationBlocker(product);
     if (blocker) return res.status(409).json({ message: blocker });
     if (req.method === 'POST' && !sourceRevisionsMatch(req.body?.reviewedSourceRevisions, product.catalogSources)) {
-      return res.status(409).json({ message: 'Les données source ont changé depuis votre dernier affichage. Actualisez le produit et vérifiez les modifications avant de publier.' });
+      return res.status(409).json({ message: 'Los datos de origen cambiaron desde la última consulta. Actualiza el producto y revisa los cambios antes de publicar.' });
     }
 
     const identity = listingIdentity(product);

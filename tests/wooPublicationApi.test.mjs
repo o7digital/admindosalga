@@ -42,7 +42,7 @@ test('unlinked US publication returns a useful conflict before any WooCommerce c
   for (const method of ['GET', 'POST']) {
     const { response, calls } = await publish(draft, method);
     assert.equal(response.statusCode, 409);
-    assert.match(response.body.message, /Aucune fiche WooCommerce US liée/);
+    assert.match(response.body.message, /No hay una ficha WooCommerce US vinculada/);
     assert.deepEqual(calls, []);
   }
   assert.equal(draft.cjPriceProposal.price, 30);

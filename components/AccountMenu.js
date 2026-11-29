@@ -13,7 +13,7 @@ export default function AccountMenu({ user }) {
       try { window.localStorage.removeItem('dosalga-admin-products-v2'); } catch {}
       await signOut({ redirectUrl: '/sign-in' });
     } catch {
-      setError('Déconnexion impossible. Réessayez.');
+      setError('No se pudo cerrar la sesión. Inténtalo de nuevo.');
       setBusy(false);
     }
   }
@@ -23,7 +23,7 @@ export default function AccountMenu({ user }) {
         <div className="avatar">{user.name.split(/\s+/).map((part) => part[0]).slice(0, 2).join('')}</div>
         <div><strong>{user.name}</strong><span title={user.email}>{user.email}</span></div>
       </div>
-      <div className="account-actions"><Link href="/account">Mon compte</Link><button type="button" onClick={logout} disabled={busy}>{busy ? 'Déconnexion…' : 'Déconnexion'}</button></div>
+      <div className="account-actions"><Link href="/account">Mi cuenta</Link><button type="button" onClick={logout} disabled={busy}>{busy ? 'Cerrando sesión…' : 'Cerrar sesión'}</button></div>
       {error && <p className="account-error" role="alert">{error}</p>}
     </div>
   );

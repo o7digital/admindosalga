@@ -10,8 +10,8 @@ const draft = { id: 'railway-us-import-source', siteId: 'dosalga-usa', saleCurre
 test('historical MX-to-US drafts require a target listing and never use the source MX identity', () => {
   assert.equal(needsWooListing(draft), true);
   assert.equal(wooListingIdentity(draft), null);
-  assert.match(wooPublicationBlocker(draft), /Aucune fiche WooCommerce US liée/);
-  assert.throws(() => listingIdentity(draft), /Aucune fiche WooCommerce liée/);
+  assert.match(wooPublicationBlocker(draft), /No hay una ficha WooCommerce US vinculada/);
+  assert.throws(() => listingIdentity(draft), /No hay una ficha WooCommerce vinculada/);
   assert.equal(draft.cjPriceProposal.price, 30);
 });
 
@@ -24,10 +24,10 @@ test('a draft adopted by the US shop becomes publishable even with historical im
 
 test('price publication refuses archived, frozen and unlinked listings without changing their identities', () => {
   const linked = { id: 'wp-dosalga-mexico-123' };
-  assert.match(wooPublicationBlocker({ ...linked, archived: true }), /archivé/);
-  assert.match(wooPublicationBlocker({ ...linked, status: 'archived' }), /archivé/);
-  assert.match(wooPublicationBlocker({ ...linked, wooFrozen: true }), /Vente bloquée/);
+  assert.match(wooPublicationBlocker({ ...linked, archived: true }), /archivado/);
+  assert.match(wooPublicationBlocker({ ...linked, status: 'archived' }), /archivado/);
+  assert.match(wooPublicationBlocker({ ...linked, wooFrozen: true }), /Venta bloqueada/);
   assert.equal(wooPublicationBlocker(linked), null);
-  assert.match(wooPublicationBlocker({ id: 'manual-product' }), /Aucune fiche WooCommerce MX liée/);
+  assert.match(wooPublicationBlocker({ id: 'manual-product' }), /No hay una ficha WooCommerce MX vinculada/);
   assert.equal(wooListingIdentity({ id: 'wp-dosalga-usa-0' }), null);
 });

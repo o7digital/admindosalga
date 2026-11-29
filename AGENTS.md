@@ -12,3 +12,7 @@ For every requested code or content change in this repository:
 6. Report the commit hash, pushed branch, and Vercel deployment URL.
 
 Do not leave completed task changes uncommitted or unpushed unless the user explicitly asks for that.
+
+# Interface language
+
+The admin is used by Guillermo in Spanish. Write user-facing labels, alerts, validation messages and AI responses in Mexican Spanish (`es-MX`). Keep product names supplied by the catalog, SKUs, currency codes and internal integration values unchanged.

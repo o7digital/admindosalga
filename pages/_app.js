@@ -1,5 +1,5 @@
 import { ClerkProvider } from '@clerk/nextjs';
-import { frFR } from '@clerk/localizations';
+import { esMX } from '@clerk/localizations';
 import '@/styles/globals.css';
 
 export default function App({ Component, pageProps }) {
@@ -9,9 +9,9 @@ export default function App({ Component, pageProps }) {
       {...pageProps}
       proxyUrl={pageProps.clerkProxyUrl}
       localization={{
-        ...frFR,
-        signIn: { ...frFR.signIn, start: { ...frFR.signIn.start, subtitle: 'pour accéder à l’administration Dosalga' } },
-        signUp: { ...frFR.signUp, start: { ...frFR.signUp.start, subtitle: 'pour accéder à l’administration Dosalga' } },
+        ...esMX,
+        signIn: { ...esMX.signIn, start: { ...esMX.signIn.start, subtitle: 'para acceder a la administración de Dosalga' } },
+        signUp: { ...esMX.signUp, start: { ...esMX.signUp.start, subtitle: 'para acceder a la administración de Dosalga' } },
       }}
       signInUrl="/sign-in"
       signUpUrl="/sign-up"

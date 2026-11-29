@@ -12,16 +12,16 @@ export default function AccessDenied({ user }) {
     try {
       await signOut({ redirectUrl: '/sign-in' });
     } catch {
-      setError('Déconnexion impossible. Réessayez.');
+      setError('No se pudo cerrar la sesión. Inténtalo de nuevo.');
       setBusy(false);
     }
   }
   return (
-    <AuthLayout title="Accès réservé">
-      <span className="auth-eyebrow">ESPACE ADMINISTRATION</span>
-      <h1>Accès réservé</h1>
-      <p>Le compte {user.email || 'connecté'} n’est pas autorisé à accéder à l’administration Dosalga. Utilisez votre adresse administrateur vérifiée.</p>
-      <button className="auth-submit" type="button" onClick={switchAccount} disabled={busy}>{busy ? 'Déconnexion…' : 'Utiliser un autre compte'}</button>
+    <AuthLayout title="Acceso restringido">
+      <span className="auth-eyebrow">ADMINISTRACIÓN</span>
+      <h1>Acceso restringido</h1>
+      <p>La cuenta {user.email || 'actual'} no tiene acceso a la administración de Dosalga. Usa tu correo de administrador verificado.</p>
+      <button className="auth-submit" type="button" onClick={switchAccount} disabled={busy}>{busy ? 'Cerrando sesión…' : 'Usar otra cuenta'}</button>
       {error && <p className="auth-error" role="alert">{error}</p>}
     </AuthLayout>
   );

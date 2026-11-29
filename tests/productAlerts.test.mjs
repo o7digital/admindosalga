@@ -12,6 +12,8 @@ test('hoodie 34 MXN vs 6 USD is red and first, without changing its price', () =
 test('compares same currency; includes shipping and handles high price gaps', () => {
  assert.equal(productAudit({ ...base, salePrice: 220 }).critical, false);
  assert.equal(productAudit({ ...base, saleCurrency: 'USD', salePrice: 7 }).issues[0].code, 'negative-margin');
+ assert.equal(productAudit({ ...base, saleCurrency: 'USD', salePrice: 7 }).issues[0].message, 'Venta con pérdida después del envío y las comisiones');
+ assert.equal(productAudit({ ...base, saleCurrency: 'USD', salePrice: 7 }).issues[0].action, 'Recalcular el precio incluyendo el envío y las comisiones.');
  assert.equal(productAudit({ ...base, saleCurrency: 'USD', salePrice: 40 }).issues[0].code, 'large-gap');
  assert.equal(productAudit({ ...base, salePrice: 220, shippingUsd: 0 }).issues[0].code, 'missing-shipping');
 });

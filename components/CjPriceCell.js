@@ -52,7 +52,7 @@ export default function CjPriceCell({ product, onSaved, onPublished, disabled })
         body: JSON.stringify({ productId: product.id, shippingIncluded }),
       });
       const result = await response.json();
-      if (!response.ok) throw new Error(result.message || 'Suggestion indisponible.');
+      if (!response.ok) throw new Error(result.message || 'Sugerencia no disponible.');
       touched.current = true; setPrice(result.price); setAi(result);
     } catch (failure) { setError(failure.message); }
     finally { setSuggesting(false); }
@@ -66,7 +66,7 @@ export default function CjPriceCell({ product, onSaved, onPublished, disabled })
         shippingIncluded, minDeliveryDays: Number(minDays), maxDeliveryDays: Number(maxDays) }),
     });
     const result = await response.json();
-    if (!response.ok) throw new Error(result.message || 'Enregistrement impossible.');
+    if (!response.ok) throw new Error(result.message || 'No se pudo guardar.');
     touched.current = false;
     etaTouched.current = false;
     onSaved(product.id, result.proposal);
@@ -79,7 +79,7 @@ export default function CjPriceCell({ product, onSaved, onPublished, disabled })
         reviewedSourceRevisions: sourceRevisionMap(product.catalogSources) }),
     });
     const result = await response.json();
-    if (!response.ok) throw new Error(result.message || 'Publication WooCommerce impossible. Le brouillon reste enregistré.');
+    if (!response.ok) throw new Error(result.message || 'No se pudo publicar en WooCommerce. El borrador permanece guardado.');
     setPublication(result.publication);
     onPublished?.(product.id, { ...result.publication, pendingSourceChanges: result.pendingSourceChanges });
   };
@@ -95,27 +95,27 @@ export default function CjPriceCell({ product, onSaved, onPublished, disabled })
     finally { setSaving(false); }
   };
 
-  return <td className="cj-price-cell"><form onSubmit={save} aria-label={`Update WooCommerce price for ${product.name}`}>
-    {listingBlocker && <p className="cj-price-note" role="status">{listingBlocker}{pendingListing && <> <a href="https://www.cjdropshipping.com/my.html#/products/connection" target="_blank" rel="noreferrer">Ouvrir CJ · produits de boutique</a></>}</p>}
-    {(product.wooVariationCount || product.wooVariationIds?.length) > 0 && <small className="cj-price-note">Ce prix sera appliqué aux {product.wooVariationCount || product.wooVariationIds.length} variantes de ce produit.</small>}
-    {product.wooVariationDrafts?.length > 0 && <details className="cj-price-note"><summary>Brouillons conservés par variante ({product.wooVariationDrafts.length})</summary>{product.wooVariationDrafts.map(item => <p key={item.id}>{item.sku} : {formatCurrency(item.proposal.price, item.proposal.currency)} · ancien brouillon, non publié par ce regroupement</p>)}</details>}
+  return <td className="cj-price-cell"><form onSubmit={save} aria-label={`Actualizar el precio WooCommerce de ${product.name}`}>
+    {listingBlocker && <p className="cj-price-note" role="status">{listingBlocker}{pendingListing && <> <a href="https://www.cjdropshipping.com/my.html#/products/connection" target="_blank" rel="noreferrer">Abrir CJ · productos de la tienda</a></>}</p>}
+    {(product.wooVariationCount || product.wooVariationIds?.length) > 0 && <small className="cj-price-note">Este precio se aplicará a las {product.wooVariationCount || product.wooVariationIds.length} variantes de este producto.</small>}
+    {product.wooVariationDrafts?.length > 0 && <details className="cj-price-note"><summary>Borradores conservados por variante ({product.wooVariationDrafts.length})</summary>{product.wooVariationDrafts.map(item => <p key={item.id}>{item.sku} : {formatCurrency(item.proposal.price, item.proposal.currency)} · borrador anterior, no publicado por esta agrupación</p>)}</details>}
     <fieldset disabled={saving || suggesting || disabled}>
-      <label>Prix WooCommerce · {product.saleCurrency}<input aria-label={`WooCommerce price for ${product.name}`} type="number" min="0.01" max="99999999.99" step="0.01" required value={price} onChange={event => { touched.current = true; setAi(null); setPrice(event.target.value); }} /></label>
-      <label className="cj-shipping-choice"><input type="checkbox" checked={shippingIncluded} onChange={event => { touched.current = true; setAi(null); setShippingIncluded(event.target.checked); }} />{shippingIncluded ? 'Transport inclus' : 'Transport facturé séparément'}</label>
-      <div className="cj-eta"><label>Délai min · jours<input aria-label={`Minimum delivery days for ${product.name}`} type="number" min="1" max="365" step="1" required value={minDays} onChange={event => { etaTouched.current = true; setMinDays(event.target.value); }} /></label><label>Délai max · jours<input aria-label={`Maximum delivery days for ${product.name}`} type="number" min={Number(minDays) || 1} max="365" step="1" required value={maxDays} onChange={event => { etaTouched.current = true; setMaxDays(event.target.value); }} /></label></div>
-      {delivery && <button type="button" className="cj-suggestion" onClick={() => { etaTouched.current = true; setMinDays(delivery.min); setMaxDays(delivery.max); }}>Utiliser les délais CJ : {delivery.min}–{delivery.max} jours<small>Méthode : {product.variantFreight.method}</small></button>}
-      {suggestion !== null ? <button className="cj-suggestion" type="button" onClick={() => { touched.current = true; setAi(null); setPrice(suggestion); }}>Prix calculé : {formatCurrency(suggestion, product.saleCurrency)}<small>Marge cible 35 % · frais et taxes configurés · variante la plus coûteuse</small></button> : <small className="cj-price-note">Complétez les coûts CJ et les devis par variante pour suggérer un prix. La saisie manuelle reste disponible.</small>}
-      {suggestion !== null && Number(price) > 0 && <small className={margin.marginRate < 0.35 ? 'separate' : 'included'}>Marge estimée : {formatPercent(margin.marginRate)}</small>}
-      <button type="button" className="cj-suggestion" disabled={suggestion === null} onClick={suggestAi}>Suggérer et remplir avec l’IA</button>
+      <label>Precio WooCommerce · {product.saleCurrency}<input aria-label={`Precio WooCommerce de ${product.name}`} type="number" min="0.01" max="99999999.99" step="0.01" required value={price} onChange={event => { touched.current = true; setAi(null); setPrice(event.target.value); }} /></label>
+      <label className="cj-shipping-choice"><input type="checkbox" checked={shippingIncluded} onChange={event => { touched.current = true; setAi(null); setShippingIncluded(event.target.checked); }} />{shippingIncluded ? 'Envío incluido' : 'Envío cobrado por separado'}</label>
+      <div className="cj-eta"><label>Plazo mínimo · días<input aria-label={`Plazo mínimo de entrega de ${product.name}`} type="number" min="1" max="365" step="1" required value={minDays} onChange={event => { etaTouched.current = true; setMinDays(event.target.value); }} /></label><label>Plazo máximo · días<input aria-label={`Plazo máximo de entrega de ${product.name}`} type="number" min={Number(minDays) || 1} max="365" step="1" required value={maxDays} onChange={event => { etaTouched.current = true; setMaxDays(event.target.value); }} /></label></div>
+      {delivery && <button type="button" className="cj-suggestion" onClick={() => { etaTouched.current = true; setMinDays(delivery.min); setMaxDays(delivery.max); }}>Usar los plazos CJ: {delivery.min}–{delivery.max} días<small>Método: {product.variantFreight.method}</small></button>}
+      {suggestion !== null ? <button className="cj-suggestion" type="button" onClick={() => { touched.current = true; setAi(null); setPrice(suggestion); }}>Precio calculado: {formatCurrency(suggestion, product.saleCurrency)}<small>Margen objetivo del 35 % · comisiones e impuestos configurados · variante más costosa</small></button> : <small className="cj-price-note">Completa los costos CJ y las cotizaciones por variante para sugerir un precio. También puedes ingresar el precio manualmente.</small>}
+      {suggestion !== null && Number(price) > 0 && <small className={margin.marginRate < 0.35 ? 'separate' : 'included'}>Margen estimado: {formatPercent(margin.marginRate)}</small>}
+      <button type="button" className="cj-suggestion" disabled={suggestion === null} onClick={suggestAi}>Sugerir y completar con IA</button>
       {suggesting && <small role="status">Hugging Face…</small>}
-      {ai && <small role="status">{ai.provider === 'huggingface' ? 'Hugging Face' : 'Calcul de secours · sans IA'} · {ai.reason} · FX {ai.exchangeRate} ({ai.fxDate}){ai.providerError && <span> {ai.providerError}</span>}</small>}
-      <button type="submit" value="draft" className="cj-save" disabled={unchanged}>{saving ? 'Enregistrement…' : unchanged ? 'Brouillon enregistré' : 'Enregistrer le brouillon'}</button>
-      {!listingBlocker && !publishedCurrent && <button type="submit" value="publish" className="cj-save" disabled={publicationBlocked}>{saving ? 'Publication…' : product.pendingSourceChanges ? 'Vérifier et republier ce prix' : unchanged ? 'Publier ce prix dans WooCommerce' : 'Enregistrer et publier dans WooCommerce'}</button>}
+      {ai && <small role="status">{ai.provider === 'huggingface' ? 'Hugging Face' : 'Cálculo alternativo · sin IA'} · {ai.reason} · FX {ai.exchangeRate} ({ai.fxDate}){ai.providerError && <span> {ai.providerError}</span>}</small>}
+      <button type="submit" value="draft" className="cj-save" disabled={unchanged}>{saving ? 'Guardando…' : unchanged ? 'Borrador guardado' : 'Guardar borrador'}</button>
+      {!listingBlocker && !publishedCurrent && <button type="submit" value="publish" className="cj-save" disabled={publicationBlocked}>{saving ? 'Publicando…' : product.pendingSourceChanges ? 'Revisar y volver a publicar este precio' : unchanged ? 'Publicar este precio en WooCommerce' : 'Guardar y publicar en WooCommerce'}</button>}
     </fieldset>
-    <small className="cj-price-note" role="status">{listingBlocker ? (unchanged ? 'Brouillon enregistré · conservé en attendant la fiche WooCommerce disponible' : 'Vous pouvez enregistrer ce prix en brouillon') : unchanged ? (publishedCurrent ? 'Prix confirmé ci-dessous' : 'Brouillon enregistré · publication WooCommerce requise') : 'Prix saisi non publié · vérifiez les délais puis enregistrez ou publiez'}</small>
-    {publishedCurrent && <p role="status" className="woo-confirmation">✓ Confirmé dans WooCommerce : {formatCurrency(publication.price, publication.currency)}</p>}
-    {publication && !publishedCurrent && publication.state !== 'woo_verified' && <p role="status" className="cj-price-note">{publication.message || 'Publication en cours ; ne renvoyez pas le prix.'}</p>}
-    {saved && <small>Enregistré le {new Date(saved.savedAt).toLocaleString()}</small>}
-    {error && <p className="cj-price-error" role="alert"><strong>Échec de l’action</strong><span>{error}</span></p>}
+    <small className="cj-price-note" role="status">{listingBlocker ? (unchanged ? 'Borrador guardado · conservado hasta que la ficha WooCommerce esté disponible' : 'Puedes guardar este precio como borrador') : unchanged ? (publishedCurrent ? 'Precio confirmado abajo' : 'Borrador guardado · pendiente de publicar en WooCommerce') : 'Precio ingresado sin publicar · revisa los plazos y guarda o publica'}</small>
+    {publishedCurrent && <p role="status" className="woo-confirmation">✓ Confirmado en WooCommerce: {formatCurrency(publication.price, publication.currency)}</p>}
+    {publication && !publishedCurrent && publication.state !== 'woo_verified' && <p role="status" className="cj-price-note">{publication.message || 'Publicación en curso; no vuelvas a enviar el precio.'}</p>}
+    {saved && <small>Guardado el {new Date(saved.savedAt).toLocaleString('es-MX')}</small>}
+    {error && <p className="cj-price-error" role="alert"><strong>No se pudo completar la acción</strong><span>{error}</span></p>}
   </form></td>;
 }

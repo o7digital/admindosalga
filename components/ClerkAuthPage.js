@@ -7,27 +7,27 @@ import { safeRedirect } from '@/lib/authRedirect.mjs';
 export default function ClerkAuthPage({ configured, unavailable = false, signUp = false }) {
   const router = useRouter();
   const destination = safeRedirect(router.query.next);
-  const title = signUp ? 'Créer un compte' : 'Connexion';
+  const title = signUp ? 'Crear una cuenta' : 'Iniciar sesión';
   return (
     <AuthLayout title={title}>
-      <span className="auth-eyebrow">ESPACE ADMINISTRATION</span>
-      <h1>{signUp ? 'Créez votre compte Dosalga' : 'Bienvenue chez Dosalga'}</h1>
-      <p>{signUp ? 'Utilisez votre adresse administrateur et vérifiez votre email pour créer votre compte.' : 'Connectez-vous pour accéder à la gestion des boutiques Dosalga.'}</p>
-      {!signUp && <p className="auth-hint">Sans mot de passe, utilisez le code de connexion reçu par email. Si Clerk indique « aucun compte », <Link href={`/sign-up?next=${encodeURIComponent(destination)}`}>créez votre compte</Link> avec votre adresse administrateur, puis vérifiez votre email.</p>}
+      <span className="auth-eyebrow">ADMINISTRACIÓN</span>
+      <h1>{signUp ? 'Crea tu cuenta Dosalga' : 'Bienvenido a Dosalga'}</h1>
+      <p>{signUp ? 'Usa tu correo de administrador y verifica tu dirección para crear la cuenta.' : 'Inicia sesión para administrar las tiendas Dosalga.'}</p>
+      {!signUp && <p className="auth-hint">Si no tienes contraseña, usa el código recibido por correo. Si Clerk indica que no existe una cuenta, <Link href={`/sign-up?next=${encodeURIComponent(destination)}`}>crea tu cuenta</Link> con tu correo de administrador y verifica tu dirección.</p>}
       {!configured || unavailable ? (
-        <p className="auth-error" role="alert">La connexion est temporairement indisponible. Réessayez dans quelques instants.</p>
+        <p className="auth-error" role="alert">El inicio de sesión no está disponible temporalmente. Inténtalo de nuevo en unos momentos.</p>
       ) : (
         <div className="clerk-auth">
-          <ClerkLoading><p role="status">Chargement du formulaire sécurisé…</p></ClerkLoading>
-          <ClerkFailed><p className="auth-error" role="alert">Le formulaire n’a pas pu se charger. Actualisez la page pour réessayer.</p></ClerkFailed>
+          <ClerkLoading><p role="status">Cargando el formulario seguro…</p></ClerkLoading>
+          <ClerkFailed><p className="auth-error" role="alert">No se pudo cargar el formulario. Actualiza la página para volver a intentarlo.</p></ClerkFailed>
           {signUp
             ? <SignUp routing="path" path="/sign-up" signInUrl={`/sign-in?next=${encodeURIComponent(destination)}`} forceRedirectUrl={destination} />
             : <SignIn routing="path" path="/sign-in" signUpUrl={`/sign-up?next=${encodeURIComponent(destination)}`} forceRedirectUrl={destination} />}
         </div>
       )}
-      <p className="auth-hint">L’accès à l’administration est réservé aux comptes autorisés.</p>
+      <p className="auth-hint">Solo las cuentas autorizadas pueden acceder a la administración.</p>
       <Link className="auth-back" href={`${signUp ? '/sign-in' : '/sign-up'}?next=${encodeURIComponent(destination)}`}>
-        {signUp ? 'Déjà un compte ? Se connecter' : 'Première visite ? Créer un compte'}
+        {signUp ? '¿Ya tienes una cuenta? Inicia sesión' : '¿Primera visita? Crea una cuenta'}
       </Link>
     </AuthLayout>
   );

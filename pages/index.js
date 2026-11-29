@@ -19,6 +19,10 @@ const logoUrl = 'https://www.dosalga.store/logo-dosalga.png';
 const cjBatchSize = 4;
 const productsCacheKey = 'dosalga-admin-products-v2';
 const productsPageSize = 50;
+const viewLabels = { Overview: 'Resumen', Products: 'Productos', Orders: 'Pedidos', Shipping: 'Envíos', Margins: 'Márgenes',
+  'CJ Connection': 'Conexión CJ', Sponsors: 'Patrocinadores', Socios: 'Socios', 'Reporting IA': 'Informes de IA',
+  'Reporting & Analytics BI': 'Informes y análisis BI' };
+const productStatusLabels = { review: 'Pendiente', approved: 'Validado', ordered: 'Pedido realizado', paused: 'Pausado', archived: 'Archivado' };
 
 const blankProduct = {
   siteId: 'dosalga-usa',
@@ -219,7 +223,7 @@ function SponsorsDashboard({ market, notify }) {
 
       <section className="growth-table-card">
         <div className="growth-section-head compact"><div><span>Campaign desk</span><h2>Bookings & creative approvals</h2></div><button onClick={() => notify('All sponsor campaigns opened')}>View all campaigns <Icon name="arrow" size={14} /></button></div>
-        <div className="growth-table-wrap"><table className="growth-table"><thead><tr><th>Brand</th><th>Campaign</th><th>Market</th><th>Flight</th><th>Investment</th><th>Stripe</th><th>Status</th><th>Performance</th></tr></thead><tbody>{campaigns.map((campaign) => <tr key={campaign.name}><td><div className="brand-cell"><span style={{ background: campaign.color }}>{campaign.brand}</span><strong>{campaign.name}</strong></div></td><td><strong>{campaign.campaign}</strong><small>{campaign.placement}</small></td><td><MarketLabel market={campaign.market} /></td><td>{campaign.dates}</td><td><strong>{campaign.amount}</strong></td><td><span className={`payment-pill ${(campaign.payment || '').toLowerCase()}`}>{campaign.payment === 'Paid' ? '✓ ' : ''}{campaign.payment || 'Pending'}</span></td><td><span className="campaign-status">{campaign.status}</span></td><td><strong>{campaign.performance}</strong></td></tr>)}</tbody></table></div>
+        <div className="growth-table-wrap"><table className="growth-table"><thead><tr><th>Marca</th><th>Campaign</th><th>Market</th><th>Flight</th><th>Investment</th><th>Stripe</th><th>Estado</th><th>Performance</th></tr></thead><tbody>{campaigns.map((campaign) => <tr key={campaign.name}><td><div className="brand-cell"><span style={{ background: campaign.color }}>{campaign.brand}</span><strong>{campaign.name}</strong></div></td><td><strong>{campaign.campaign}</strong><small>{campaign.placement}</small></td><td><MarketLabel market={campaign.market} /></td><td>{campaign.dates}</td><td><strong>{campaign.amount}</strong></td><td><span className={`payment-pill ${(campaign.payment || '').toLowerCase()}`}>{campaign.payment === 'Paid' ? '✓ ' : ''}{campaign.payment || 'Pending'}</span></td><td><span className="campaign-status">{campaign.status}</span></td><td><strong>{campaign.performance}</strong></td></tr>)}</tbody></table></div>
       </section>
     </section>
   );
@@ -251,7 +255,7 @@ function SociosDashboard({ market, notify }) {
           <div className="focus-head"><span className="partner-logo large" style={{ background: featured.color }}>{featured.initials}</span><div><span>PARTNER SPOTLIGHT</span><h2>{featured.name}</h2><p>{featured.contact} · Brand lead</p></div><button onClick={() => notify('Socio workspace opened')}><Icon name="dots" /></button></div>
           <div className="focus-plan"><div><span>Signature monthly rental</span><strong>$1,200 USD / month · USA + México</strong></div><span className="partner-status active">Stripe active</span></div>
           <div className="focus-stats"><div><span>Impressions</span><strong>118.4K</strong><small>↑ 18.2%</small></div><div><span>Clicks</span><strong>3,420</strong><small>2.89% CTR</small></div><div><span>Attributed sales</span><strong>$6,840</strong><small>3.4× ROAS</small></div></div>
-          <div className="subscription-summary"><div><span>Subscription</span><strong>Active</strong></div><div><span>Last payment</span><strong>Sep 08 · Paid</strong></div><div><span>Next charge</span><strong>Oct 08 · $1,200</strong></div></div>
+          <div className="subscription-summary"><div><span>Subscription</span><strong>Activo</strong></div><div><span>Last payment</span><strong>Sep 08 · Paid</strong></div><div><span>Next charge</span><strong>Oct 08 · $1,200</strong></div></div>
           <div className="onboarding"><div><span>Space readiness</span><strong>4 / 5 complete</strong></div><div className="onboarding-track"><i /></div><ul><li className="done">Monthly rental agreement signed</li><li className="done">Stripe subscription active</li><li className="done">Brand profile approved</li><li>Final homepage approval</li></ul></div>
           <button className="focus-action" onClick={() => notify('Stripe subscription opened')}>Manage Stripe subscription <Icon name="arrow" size={16} /></button>
         </aside>
@@ -345,7 +349,7 @@ export default function ProductControl({ user }) {
   const fetchProducts = () => catalogueReadGuard.current.read(async () => {
     const response = await fetch(`/api/products?fresh=${Date.now()}`, { cache: 'no-store' });
     const result = await response.json();
-    if (!response.ok) throw new Error(result.message || 'Products could not be loaded.');
+    if (!response.ok) throw new Error(result.message || 'No se pudieron cargar los productos.');
     let nextProducts = Array.isArray(result.products) ? result.products : [];
     if (result.source !== 'postgresql') {
       try {
@@ -365,7 +369,7 @@ export default function ProductControl({ user }) {
         importProducts: async () => {
           const response = await fetch('/api/wp/intake', { method: 'POST' });
           const result = await response.json();
-          if (!response.ok) throw new Error(result.message || 'Les nouveaux produits n’ont pas pu être importés.');
+          if (!response.ok) throw new Error(result.message || 'No se pudieron importar los productos nuevos.');
           return result;
         },
         loadStatus: () => loadWpSyncStatus().catch(() => {}),
@@ -397,15 +401,15 @@ export default function ProductControl({ user }) {
     try {
       const response = await fetch('/api/catalog/sync', { method: 'POST' });
       const result = await response.json();
-      if (!response.ok) throw new Error(result.message || 'Synchronisation indisponible.');
+      if (!response.ok) throw new Error(result.message || 'Sincronización no disponible.');
       await refreshCatalog();
-      notify(result.skipped ? 'Une synchronisation est déjà en cours.' : 'Synchronisation terminée · consultez l’état de chaque source.');
+      notify(result.skipped ? 'Ya hay una sincronización en curso.' : 'Sincronización terminada · revisa el estado de cada origen.');
     } catch (failure) { setError(failure.message); }
     finally { setSyncingCatalog(false); }
   };
 
   useEffect(() => {
-    refreshCatalog().catch((loadError) => setError(loadError.message || 'Products could not be loaded.'));
+    refreshCatalog().catch((loadError) => setError(loadError.message || 'No se pudieron cargar los productos.'));
     loadCjConnection().catch((loadError) => {
       setCjConnection({ configured: true, connected: false, mode: 'error', message: loadError.message });
     });
@@ -415,7 +419,7 @@ export default function ProductControl({ user }) {
   useEffect(() => {
     const refreshFromRailway = () => {
       if (document.visibilityState === 'visible') {
-        refreshCatalog().catch((loadError) => setError(loadError.message || 'Products could not be refreshed.'));
+        refreshCatalog().catch((loadError) => setError(loadError.message || 'No se pudieron actualizar los productos.'));
       }
     };
     const interval = window.setInterval(refreshFromRailway, 30000);
@@ -435,7 +439,7 @@ export default function ProductControl({ user }) {
       try {
         const response = await fetch('/api/exchange-rate', { cache: 'no-store' });
         const result = await response.json();
-        if (!response.ok || !(result.rate > 0)) throw new Error(result.message || 'DOF indisponible');
+        if (!response.ok || !(result.rate > 0)) throw new Error(result.message || 'DOF no disponible');
         if (active) setFx(result);
       } catch {
         if (active) setFx(current => current?.rate ? { ...current, stale: true } : { stale: true });
@@ -459,9 +463,9 @@ export default function ProductControl({ user }) {
     try {
       const response = await fetch('/api/orders', { cache: 'no-store' });
       const result = await response.json();
-      if (!response.ok) throw new Error(result.message || 'WooCommerce orders could not be loaded.');
+      if (!response.ok) throw new Error(result.message || 'No se pudieron cargar los pedidos WooCommerce.');
       setOrders(result.orders || []);
-      if (result.errors?.length) notify(`Orders loaded with warning · ${result.errors.join(' · ')}`);
+      if (result.errors?.length) notify(`Pedidos cargados con advertencias · ${result.errors.join(' · ')}`);
     } catch (loadError) {
       setError(loadError.message);
     } finally {
@@ -576,11 +580,11 @@ export default function ProductControl({ user }) {
     pageSize: productsPageSize, onPage: setProductPage };
   const currentMargin = calculateProductMargin(editingProduct);
   const cjStatusLabel = cjConnection.mode === 'checking'
-    ? 'Checking'
-    : cjConnection.connected ? 'Live' : cjConnection.configured ? 'Error' : 'Setup';
+    ? 'Verificando'
+    : cjConnection.connected ? 'Conectado' : cjConnection.configured ? 'Error' : 'Configurar';
   const syncButtonLabel = syncing
-    ? `Syncing ${syncProgress.done}/${syncProgress.total}`
-    : 'Sync CJ';
+    ? `Sincronizando ${syncProgress.done}/${syncProgress.total}`
+    : 'Sincronizar CJ';
 
   const notify = (message) => {
     setToast(message);
@@ -594,12 +598,12 @@ export default function ProductControl({ user }) {
     try {
       const response = await fetch('/api/pricing-rules', { cache: 'no-store' });
       const result = await response.json();
-      if (!response.ok) throw new Error(result.message || 'Pricing rules could not be loaded.');
+      if (!response.ok) throw new Error(result.message || 'No se pudieron cargar las reglas de precios.');
       setPricingRules(result.rules || []);
       const current = (result.rules || []).find((rule) => rule.storeCode === 'MX' && rule.categorySlug === 'caps');
       if (current) setPricingRuleDraft(current);
     } catch (loadError) {
-      setError(loadError.message || 'Pricing rules could not be loaded.');
+      setError(loadError.message || 'No se pudieron cargar las reglas de precios.');
     } finally {
       setPricingRulesLoading(false);
     }
@@ -616,19 +620,19 @@ export default function ProductControl({ user }) {
         body: JSON.stringify(pricingRuleDraft),
       });
       const result = await response.json();
-      if (!response.ok) throw new Error(result.message || 'Pricing rule could not be saved.');
+      if (!response.ok) throw new Error(result.message || 'No se pudo guardar la regla de precios.');
       setPricingRules((current) => [...current.filter((rule) => !(rule.storeCode === result.rule.storeCode && rule.categorySlug === result.rule.categorySlug)), result.rule]);
       setPricingRuleDraft(result.rule);
-      notify(`Rule saved · ${result.rule.storeCode} · ${result.rule.categorySlug}`);
+      notify(`Regla guardada · ${result.rule.storeCode} · ${result.rule.categorySlug}`);
     } catch (saveError) {
-      setError(saveError.message || 'Pricing rule could not be saved.');
+      setError(saveError.message || 'No se pudo guardar la regla de precios.');
     } finally {
       setSavingPricingRule(false);
     }
   };
 
   const repairCapsInWordPress = async () => {
-    if (!window.confirm('Corriger la devise de toute la catégorie CAPS dans WooCommerce MX ? Les montants natifs ne seront pas modifiés.')) return;
+    if (!window.confirm('¿Corregir la moneda de toda la categoría CAPS en WooCommerce MX? Los importes originales se conservarán.')) return;
     setRepairingCaps(true);
     setError('');
     try {
@@ -638,10 +642,10 @@ export default function ProductControl({ user }) {
         body: JSON.stringify({ market: 'MX', categorySlug: 'caps' }),
       });
       const result = await response.json();
-      if (!response.ok) throw new Error(result.message || 'WooCommerce category repair failed.');
-      notify(result.message || `CAPS repaired · ${result.repairedCount} products`);
+      if (!response.ok) throw new Error(result.message || 'No se pudo corregir la categoría en WooCommerce.');
+      notify(result.message || `CAPS corregida · ${result.repairedCount} productos`);
     } catch (repairError) {
-      setError(repairError.message || 'WooCommerce category repair failed.');
+      setError(repairError.message || 'No se pudo corregir la categoría en WooCommerce.');
     } finally {
       setRepairingCaps(false);
     }
@@ -689,10 +693,10 @@ export default function ProductControl({ user }) {
         }),
       });
       const result = await response.json();
-      if (!response.ok) throw new Error(result.message || 'Competitor price could not be saved.');
+      if (!response.ok) throw new Error(result.message || 'No se pudo guardar el precio de la competencia.');
       setCompetitorEditor(null);
       await loadProducts();
-      notify(`${competitorEditor.competitorName} price saved for ${marketFor(competitorEditor.product)}`);
+      notify(`${competitorEditor.competitorName} precio guardado para ${marketFor(competitorEditor.product)}`);
     } catch (saveError) {
       setError(saveError.message);
     } finally {
@@ -706,15 +710,15 @@ export default function ProductControl({ user }) {
       persistProducts(next);
       return next;
     });
-    notify('Price draft saved · not yet published to WooCommerce');
+    notify('Borrador de precio guardado · todavía no publicado en WooCommerce');
   };
 
   const confirmWooPricePublication = (productId, publication) => {
     setProducts((current) => current.map((product) => product.id === productId
       ? applyWooPricePublication(product, publication) : product));
     notify(publication.pendingSourceChanges
-      ? 'Prix publié · nouvelles données source à vérifier'
-      : 'Vente validée · produit déplacé dans la liste verte « Validés »');
+      ? 'Precio publicado · nuevos datos de origen por revisar'
+      : 'Venta validada · producto movido a la lista verde « Validados »');
   };
 
   const saveProduct = async (event) => {
@@ -727,18 +731,18 @@ export default function ProductControl({ user }) {
     });
     if (!response.ok) {
       const result = await response.json();
-      setError(result.message || 'Save failed.');
+      setError(result.message || 'No se pudo guardar.');
       return;
     }
     setModalOpen(false);
     await loadProducts();
-    notify(editingProduct.id ? 'Product updated' : 'Product created');
+    notify(editingProduct.id ? 'Producto actualizado' : 'Producto creado');
   };
 
   const archiveProduct = async (product) => {
     await fetch(`/api/products?id=${encodeURIComponent(product.id)}`, { method: 'DELETE' });
     await loadProducts();
-    notify('Product archived');
+    notify('Producto archivado');
   };
 
   const blockProductSale = async (product) => {
@@ -751,11 +755,11 @@ export default function ProductControl({ user }) {
         body: JSON.stringify({ productId: product.id }),
       });
       const result = await response.json();
-      if (!response.ok) throw new Error(result.message || 'The product could not be blocked.');
+      if (!response.ok) throw new Error(result.message || 'No se pudo bloquear el producto.');
       await loadProducts();
-      notify('Vente bloquée · produit masqué dans WooCommerce');
+      notify('Venta bloqueada · producto oculto en WooCommerce');
     } catch (blockError) {
-      setError(blockError.message || 'The product could not be blocked.');
+      setError(blockError.message || 'No se pudo bloquear el producto.');
     } finally {
       setBlockingProductId('');
     }
@@ -769,7 +773,7 @@ export default function ProductControl({ user }) {
     });
     const result = await response.json();
     if (!response.ok) {
-      setError(result.message || 'CJ import failed.');
+      setError(result.message || 'No se pudo importar desde CJ.');
       return;
     }
     const route = result.product.selectedRoute || {};
@@ -797,7 +801,7 @@ export default function ProductControl({ user }) {
       maxDeliveryDays: route.maxDeliveryDays || current.maxDeliveryDays,
       stock: result.product.stock,
     }));
-    notify(result.mode === 'demo' ? 'CJ demo product imported' : 'CJ product imported');
+    notify(result.mode === 'demo' ? 'Producto de demostración CJ importado' : 'Producto CJ importado');
   };
 
   const syncCj = async () => {
@@ -808,7 +812,7 @@ export default function ProductControl({ user }) {
     try {
       const connection = await loadCjConnection();
       if (!connection.connected) {
-        throw new Error(connection.message || 'CJ API key is not configured in this admin.');
+        throw new Error(connection.message || 'La clave API de CJ no está configurada en este administrador.');
       }
 
       const targets = products.filter((product) => (
@@ -832,7 +836,7 @@ export default function ProductControl({ user }) {
         const result = await response.json();
 
         if (!response.ok) {
-          throw new Error(result.message || 'CJ sync failed.');
+          throw new Error(result.message || 'No se pudo sincronizar CJ.');
         }
 
         const updates = new Map((result.products || []).map((product) => [product.id, normalizeProduct(product)]));
@@ -844,9 +848,9 @@ export default function ProductControl({ user }) {
       }
 
       persistProducts(workingProducts);
-      notify(`CJ sync completed · ${changeCount} changes${errorCount ? ` · ${errorCount} errors` : ''}`);
+      notify(`Sincronización CJ terminada · ${changeCount} cambios${errorCount ? ` · ${errorCount} errores` : ''}`);
     } catch (syncError) {
-      setError(syncError.message || 'CJ sync failed.');
+      setError(syncError.message || 'No se pudo sincronizar CJ.');
     } finally {
       setSyncing(false);
     }
@@ -858,16 +862,16 @@ export default function ProductControl({ user }) {
     try {
       const response = await fetch('/api/wp/import', { method: 'POST' });
       const result = await response.json();
-      if (!response.ok) throw new Error(result.message || 'WordPress import failed.');
+      if (!response.ok) throw new Error(result.message || 'No se pudo importar desde WordPress.');
       const importedProducts = (result.products || []).map(normalizeProduct);
       setProducts(importedProducts);
       persistProducts(importedProducts);
       if (result.persisted) await loadProducts();
       await loadWpSyncStatus();
       const summary = (result.reports || []).map((report) => `${report.name}: ${report.count}`).join(' · ');
-      notify(`WordPress import completed · ${summary}`);
+      notify(`Importación WordPress terminada · ${summary}`);
     } catch (importError) {
-      setError(importError.message || 'WordPress import failed.');
+      setError(importError.message || 'No se pudo importar desde WordPress.');
       await loadWpSyncStatus().catch(() => {});
     } finally {
       setImportingWp(false);
@@ -897,9 +901,9 @@ export default function ProductControl({ user }) {
     try {
       const response = await fetch('/api/ai/olivia-one', { method: 'POST' });
       const result = await response.json();
-      if (!response.ok) throw new Error(result.message || 'Olivia One analysis failed.');
+      if (!response.ok) throw new Error(result.message || 'No se pudo realizar el análisis de Olivia One.');
       setOliviaReport(result);
-      notify(`Olivia One analysis ready · ${result.mode}`);
+      notify(`Análisis de Olivia One listo · ${result.mode}`);
     } catch (failure) {
       setError(failure.message);
     } finally {
@@ -912,19 +916,19 @@ export default function ProductControl({ user }) {
     ? { title: 'Sponsor revenue', eyebrow: 'DOSALGA MEDIA', subtitle: 'Sell premium brand visibility across Dosalga USA and México—with campaign inventory, creative approval and Stripe payments in one place.' }
     : activeView === 'Socios'
       ? { title: 'Socios subscriptions', eyebrow: 'DOSALGA PARTNERS', subtitle: 'Manage brands renting a monthly space on Dosalga USA, México or both—with recurring Stripe billing, visibility and renewals.' }
-      : { title: activeView === 'Products' ? 'Product inventory' : activeView, eyebrow: 'DOSALGA COMMERCE', subtitle: 'One catalogue. Two markets. Every cost and margin under control.' };
+      : { title: activeView === 'Products' ? 'Inventario de productos' : viewLabels[activeView] || activeView, eyebrow: 'DOSALGA COMMERCE', subtitle: 'Un catálogo. Dos mercados. Cada costo y margen bajo control.' };
 
   return (
     <>
       <Head>
-        <title>Dosalga Product Control</title>
-        <meta name="description" content="Dosalga premium product dashboard for CJdropshipping costs, stock, shipping and margins." />
+        <title>Dosalga · Control de productos</title>
+        <meta name="description" content="Administrador Dosalga de productos, costos CJdropshipping, inventario, envío y márgenes." />
       </Head>
       <main className="app-shell">
         <aside className="sidebar">
-          <div className="brand-lockup"><img src={logoUrl} alt="Dosalga" /><span>Product Control</span></div>
-          <nav aria-label="Main navigation">
-            <p className="nav-label">Workspace</p>
+          <div className="brand-lockup"><img src={logoUrl} alt="Dosalga" /><span>Control de productos</span></div>
+          <nav aria-label="Navegación principal">
+            <p className="nav-label">Administración</p>
             {[
               ['Overview', 'grid'],
               ['Products', 'box'],
@@ -933,12 +937,12 @@ export default function ProductControl({ user }) {
               ['Margins', 'chart'],
             ].map(([label, icon]) => (
               <button key={label} className={`nav-item ${activeView === label ? 'active' : ''}`} onClick={() => setActiveView(label)}>
-                <Icon name={icon} /> {label} {label === 'Products' && <span className="nav-count">{products.length}</span>}
+                <Icon name={icon} /> {viewLabels[label] || label} {label === 'Products' && <span className="nav-count">{products.length}</span>}
               </button>
             ))}
-            <p className="nav-label second">Connections</p>
+            <p className="nav-label second">Conexiones</p>
             <button className={`nav-item cj ${activeView === 'CJ Connection' ? 'active' : ''}`} onClick={() => setActiveView('CJ Connection')}><span className="cj-mark">CJ</span> CJdropshipping {cjConnection.connected && <span className="connected-dot" />}</button>
-            <p className="nav-label second">Growth</p>
+            <p className="nav-label second">Crecimiento</p>
             {[
               ['Sponsors', 'grid'],
               ['Socios', 'box'],
@@ -946,91 +950,91 @@ export default function ProductControl({ user }) {
               ['Reporting & Analytics BI', 'chart'],
             ].map(([label, icon]) => (
               <button key={label} className={`nav-item ${activeView === label ? 'active' : ''}`} onClick={() => setActiveView(label)}>
-                <Icon name={icon} /> {label}
+                <Icon name={icon} /> {viewLabels[label] || label}
               </button>
             ))}
           </nav>
-          <div className="sidebar-note"><div className="note-top"><span>CJ connection</span><span className={cjConnection.connected ? 'online' : ''}>● {cjStatusLabel}</span></div><strong>2 stores connected</strong><p>MX + USA backends</p></div>
+          <div className="sidebar-note"><div className="note-top"><span>Conexión CJ</span><span className={cjConnection.connected ? 'online' : ''}>● {cjStatusLabel}</span></div><strong>2 tiendas conectadas</strong><p>Tiendas MX + USA</p></div>
           <AccountMenu user={user} />
         </aside>
 
         <section className="workspace">
           <header className="topbar">
-            <div className="market-switch" role="group" aria-label="Store selection">
+            <div className="market-switch" role="group" aria-label="Selección de tienda">
               {['All', 'USA', 'México'].map((item) => (
                 <button key={item} onClick={() => setMarket(item)} className={market === item ? 'selected' : ''}>
                   {item !== 'All' && <span className={`flag ${item === 'USA' ? 'us' : 'mx'}`} />}
-                  {item === 'All' ? 'All stores' : `Dosalga ${item}`}
+                  {item === 'All' ? 'Todas las tiendas' : `Dosalga ${item}`}
                 </button>
               ))}
             </div>
-            <div className="top-actions"><button className="icon-btn" aria-label="Notifications"><Icon name="bell" /><span className="alert-dot" /></button><button className="help-btn">?</button></div>
+            <div className="top-actions"><button className="icon-btn" aria-label="Notificaciones"><Icon name="bell" /><span className="alert-dot" /></button><button className="help-btn">?</button></div>
           </header>
 
           <div className="content">
-            {error && <div className="error-banner" role="alert"><strong>Action impossible</strong><span>{error}</span><button type="button" onClick={() => setError('')} aria-label="Close error">×</button></div>}
+            {error && <div className="error-banner" role="alert"><strong>No se pudo completar la acción</strong><span>{error}</span><button type="button" onClick={() => setError('')} aria-label="Cerrar el error">×</button></div>}
             <div className="title-row">
               <div><div className="eyebrow"><span /> {viewPresentation.eyebrow}</div><h1>{viewPresentation.title}</h1><p>{viewPresentation.subtitle}</p></div>
               {activeView === 'Sponsors' ? <div className="title-actions"><button className="btn secondary" onClick={() => notify('Stripe payments preview opened')}><Icon name="card" /> Stripe payments</button><button className="btn primary" onClick={() => notify('New campaign builder opened')}><Icon name="plus" /> New campaign</button></div>
                 : activeView === 'Socios' ? <div className="title-actions"><button className="btn secondary" onClick={() => notify('Stripe subscriptions opened')}><Icon name="card" /> Subscriptions</button><button className="btn primary" onClick={() => notify('Socio rental created')}><Icon name="users" /> New rental</button></div>
-                  : activeView === 'Orders' ? <div className="title-actions"><button className="btn primary" onClick={loadOrders} disabled={ordersLoading}><Icon name="refresh" /> {ordersLoading ? 'Loading…' : 'Refresh Woo orders'}</button></div>
-                    : <div className="title-actions"><button className="btn secondary" onClick={importWordPress} disabled={importingWp}><Icon name="upload" />{importingWp ? 'Importing...' : 'Import WP'}</button><button className="btn secondary" onClick={openPricingRules}><Icon name="chart" /> Price rules</button><button className="btn secondary" onClick={syncCj} disabled={syncing}><span className={syncing ? 'spin' : ''}><Icon name="refresh" /></span>{syncButtonLabel}</button><button className="btn primary" onClick={openNewProduct}><Icon name="plus" /> Add product</button></div>}
+                  : activeView === 'Orders' ? <div className="title-actions"><button className="btn primary" onClick={loadOrders} disabled={ordersLoading}><Icon name="refresh" /> {ordersLoading ? 'Cargando…' : 'Actualizar pedidos WooCommerce'}</button></div>
+                    : <div className="title-actions"><button className="btn secondary" onClick={importWordPress} disabled={importingWp}><Icon name="upload" />{importingWp ? 'Importando…' : 'Importar WP'}</button><button className="btn secondary" onClick={openPricingRules}><Icon name="chart" /> Reglas de precios</button><button className="btn secondary" onClick={syncCj} disabled={syncing}><span className={syncing ? 'spin' : ''}><Icon name="refresh" /></span>{syncButtonLabel}</button><button className="btn primary" onClick={openNewProduct}><Icon name="plus" /> Agregar producto</button></div>}
             </div>
 
-            {!isGrowthWorkspace && activeView !== 'Orders' && wpSyncStatus && <div className={`wp-sync-banner ${wpSyncStatus.status}`} role="status"><div><strong>WordPress → Railway</strong><span>{wpSyncStatus.status === 'complete' ? `${wpSyncStatus.importedCount} produits synchronisés` : wpSyncStatus.status === 'running' ? 'Synchronisation en cours…' : `Échec : ${wpSyncStatus.errorMessage || 'erreur inconnue'}`}</span><small>{new Date(wpSyncStatus.completedAt || wpSyncStatus.startedAt).toLocaleString()}</small></div>{wpSyncStatus.status === 'failed' && <button type="button" onClick={importWordPress} disabled={importingWp}><Icon name="refresh" /> Relancer</button>}</div>}
+            {!isGrowthWorkspace && activeView !== 'Orders' && wpSyncStatus && <div className={`wp-sync-banner ${wpSyncStatus.status}`} role="status"><div><strong>WordPress → Railway</strong><span>{wpSyncStatus.status === 'complete' ? `${wpSyncStatus.importedCount} productos sincronizados` : wpSyncStatus.status === 'running' ? 'Sincronización en curso…' : `Error: ${wpSyncStatus.errorMessage || 'error desconocido'}`}</span><small>{new Date(wpSyncStatus.completedAt || wpSyncStatus.startedAt).toLocaleString('es-MX')}</small></div>{wpSyncStatus.status === 'failed' && <button type="button" onClick={importWordPress} disabled={importingWp}><Icon name="refresh" /> Reintentar</button>}</div>}
             {!isGrowthWorkspace && activeView !== 'Orders' && <>
-              <div className="wp-sync-banner catalog-auto-status" role="status"><div><strong>Synchronisation automatique · MX + US · toutes les 10 minutes</strong>{automaticSources.map(source => <span key={source.source} className={['blocked', 'failed'].includes(source.status) ? 'danger-text' : ''}><b>{source.source}</b> · {source.status === 'complete' ? `${source.importedCount} ajout(s), ${source.updatedCount} modification(s)` : source.status === 'blocked' ? 'Accès API désactivé · réactivation CJ requise' : source.status === 'failed' ? source.message : source.status === 'partial' ? `En cours · reprise page ${source.nextPage}` : 'Synchronisation en cours'}{source.checkedAt && <small> · {new Date(source.checkedAt).toLocaleString()}</small>}</span>)}</div><button type="button" onClick={synchronizeNow} disabled={syncingCatalog}>{syncingCatalog ? 'Synchronisation…' : 'Synchroniser maintenant'}</button></div>
-              <p className="catalog-flow-note">Nouveautés et modifications CJ / WooCommerce : importées dans l’admin MX et US. Les produits CJ sans fiche boutique doivent d’abord être listés dans WooCommerce pour ce marché. Vérifiez coûts, variantes et transport, puis publiez le prix pour obtenir la validation verte. Les décisions de prix, les blocages et les archives sont conservés.</p>
+              <div className="wp-sync-banner catalog-auto-status" role="status"><div><strong>Sincronización automática · MX + US · cada 10 minutos</strong>{automaticSources.map(source => <span key={source.source} className={['blocked', 'failed'].includes(source.status) ? 'danger-text' : ''}><b>{source.source}</b> · {source.status === 'complete' ? `${source.importedCount} altas, ${source.updatedCount} cambios` : source.status === 'blocked' ? 'Acceso API desactivado · es necesario reactivarlo en CJ' : source.status === 'failed' ? source.message : source.status === 'partial' ? `En curso · continuar en la página ${source.nextPage}` : 'Sincronización en curso'}{source.checkedAt && <small> · {new Date(source.checkedAt).toLocaleString('es-MX')}</small>}</span>)}</div><button type="button" onClick={synchronizeNow} disabled={syncingCatalog}>{syncingCatalog ? 'Sincronizando…' : 'Sincronizar ahora'}</button></div>
+              <p className="catalog-flow-note">Los productos nuevos y los cambios de CJ / WooCommerce se importan al administrador MX y US. Primero agrega los productos CJ sin ficha a la tienda WooCommerce del mercado correspondiente. Revisa costos, variantes y envío; después publica el precio para obtener la validación verde. Se conservan los precios decididos, los bloqueos y los productos archivados.</p>
             </>}
 
             {!isGrowthWorkspace && activeView !== 'Orders' && <div className="metrics">
-              <article><span>Produits du catalogue</span><div className="metric-line"><strong>{metrics.total}</strong></div><small>{metrics.wooListings} fiches WooCommerce · {metrics.drafts} brouillons à lister</small></article>
-              <article><span>Average margin</span><div className="metric-line"><strong>{formatPercent(metrics.averageMargin)}</strong></div><small>{metrics.priced} produits avec prix · après transport inclus</small></article>
-              <article><span>Shipping included</span><div className="metric-line"><strong>{metrics.priced ? Math.round((metrics.included / metrics.priced) * 100) : 0}%</strong></div><small>{metrics.included} sur {metrics.priced} produits avec prix</small><div className="progress"><i style={{ width: `${metrics.priced ? (metrics.included / metrics.priced) * 100 : 0}%` }} /></div></article>
-              <article className={`attention-card ${metrics.attention ? 'has-alerts' : ''}`} onClick={() => { setActiveView('Products'); selectProductTab('review'); }}><span>Needs attention</span><div className="metric-line"><strong>{metrics.attention}</strong><em>Review</em></div><small>Low stock, margin or CJ changes</small></article>
+              <article><span>Productos del catálogo</span><div className="metric-line"><strong>{metrics.total}</strong></div><small>{metrics.wooListings} fichas WooCommerce · {metrics.drafts} borradores por agregar</small></article>
+              <article><span>Margen promedio</span><div className="metric-line"><strong>{formatPercent(metrics.averageMargin)}</strong></div><small>{metrics.priced} productos con precio · después del envío incluido</small></article>
+              <article><span>Envío incluido</span><div className="metric-line"><strong>{metrics.priced ? Math.round((metrics.included / metrics.priced) * 100) : 0}%</strong></div><small>{metrics.included} de {metrics.priced} productos con precio</small><div className="progress"><i style={{ width: `${metrics.priced ? (metrics.included / metrics.priced) * 100 : 0}%` }} /></div></article>
+              <article className={`attention-card ${metrics.attention ? 'has-alerts' : ''}`} onClick={() => { setActiveView('Products'); selectProductTab('review'); }}><span>Requieren revisión</span><div className="metric-line"><strong>{metrics.attention}</strong><em>Revisar</em></div><small>Validaciones de precio pendientes</small></article>
             </div>}
 
             {activeView === 'Overview' && (
               <section className="insight-grid">
-                <article><h2>Priority queue</h2>{filtered.filter((product) => product.stock <= 10 || calculateProductMargin(product).marginRate < 0.25).slice(0, 6).map((product) => <button key={product.id} className="insight-row" onClick={() => openEditProduct(product)}><span>{product.name}</span><strong>{product.stock <= 10 ? `${product.stock} stock` : formatPercent(calculateProductMargin(product).marginRate)}</strong></button>)}</article>
-                <article><h2>Store coverage</h2>{['USA', 'México', 'Both'].map((store) => <div key={store} className="insight-row"><span>{store}</span><strong>{filtered.filter((product) => marketFor(product) === store).length}</strong></div>)}</article>
+                <article><h2>Prioridades</h2>{filtered.filter((product) => product.stock <= 10 || calculateProductMargin(product).marginRate < 0.25).slice(0, 6).map((product) => <button key={product.id} className="insight-row" onClick={() => openEditProduct(product)}><span>{product.name}</span><strong>{product.stock <= 10 ? `${product.stock} stock` : formatPercent(calculateProductMargin(product).marginRate)}</strong></button>)}</article>
+                <article><h2>Cobertura por tienda</h2>{['USA', 'México', 'Both'].map((store) => <div key={store} className="insight-row"><span>{store}</span><strong>{filtered.filter((product) => marketFor(product) === store).length}</strong></div>)}</article>
               </section>
             )}
 
             {activeView === 'Shipping' && (
               <section className="catalog-card compact-card">
-                <div className="catalog-head"><div className="tabs"><button className="tab active">Routes <span>{routeSummary.length}</span></button></div></div>
-                <div className="table-wrap"><table><thead><tr><th>Route</th><th>Method</th><th>Products</th><th>Avg shipping USD</th><th>ETA</th><th>Alerts</th></tr></thead><tbody>{routeSummary.map((route) => <tr key={`${route.origin}-${route.destination}-${route.method}`}><td><strong>{route.origin} to {route.destination}</strong></td><td>{route.method}</td><td>{route.products}</td><td>{formatCurrency(route.averageCost, 'USD')}</td><td>{route.minDays}-{route.maxDays} days</td><td className={route.alerts ? 'danger-text' : ''}>{route.alerts || 'Clear'}</td></tr>)}</tbody></table></div>
+                <div className="catalog-head"><div className="tabs"><button className="tab active">Rutas <span>{routeSummary.length}</span></button></div></div>
+                <div className="table-wrap"><table><thead><tr><th>Ruta</th><th>Método</th><th>Productos</th><th>Envío promedio · USD</th><th>Plazo de entrega</th><th>Alertas</th></tr></thead><tbody>{routeSummary.map((route) => <tr key={`${route.origin}-${route.destination}-${route.method}`}><td><strong>{route.origin} a {route.destination}</strong></td><td>{route.method}</td><td>{route.products}</td><td>{formatCurrency(route.averageCost, 'USD')}</td><td>{route.minDays}-{route.maxDays} días</td><td className={route.alerts ? 'danger-text' : ''}>{route.alerts || 'Sin alertas'}</td></tr>)}</tbody></table></div>
               </section>
             )}
 
             {activeView === 'Margins' && (
               <section className="insight-grid">
-                <article><h2>Low margin</h2>{marginSummary.low.slice(0, 8).map(({ product, margin }) => <button key={product.id} className="insight-row" onClick={() => openEditProduct(product)}><span>{product.name}</span><strong>{formatPercent(margin.marginRate)}</strong></button>)}</article>
-                <article><h2>Best margin</h2>{marginSummary.best.map(({ product, margin }) => <button key={product.id} className="insight-row" onClick={() => openEditProduct(product)}><span>{product.name}</span><strong>{formatCurrency(margin.profit, margin.saleCurrency)}</strong></button>)}</article>
-                <article><h2>Negative margin</h2><div className="big-number">{marginSummary.negative.length}</div><p>Products selling below landed cost in the current filters.</p></article>
+                <article><h2>Margen bajo</h2>{marginSummary.low.slice(0, 8).map(({ product, margin }) => <button key={product.id} className="insight-row" onClick={() => openEditProduct(product)}><span>{product.name}</span><strong>{formatPercent(margin.marginRate)}</strong></button>)}</article>
+                <article><h2>Mejor margen</h2>{marginSummary.best.map(({ product, margin }) => <button key={product.id} className="insight-row" onClick={() => openEditProduct(product)}><span>{product.name}</span><strong>{formatCurrency(margin.profit, margin.saleCurrency)}</strong></button>)}</article>
+                <article><h2>Margen negativo</h2><div className="big-number">{marginSummary.negative.length}</div><p>Productos vendidos por debajo del costo total con los filtros actuales.</p></article>
               </section>
             )}
 
             {activeView === 'Orders' && (
               <section className="catalog-card compact-card">
                 <div className="metrics">
-                  <article><span>WooCommerce orders</span><div className="metric-line"><strong>{visibleOrders.length}</strong></div><small>Latest orders · {market}</small></article>
-                  <article><span>Customer revenue</span><div className="metric-line"><strong>{formatCurrency(orderSummary.revenueMx, 'MXN')}</strong></div><small>{formatCurrency(orderSummary.revenueUs, 'USD')} · Woo totals</small></article>
-                  <article><span>Estimated profit</span><div className="metric-line"><strong>{formatCurrency(orderSummary.profitMx, 'MXN')}</strong></div><small>{formatCurrency(orderSummary.profitUs, 'USD')} · after CJ costs</small></article>
-                  <article className={orderSummary.unmatched ? 'attention-card' : ''}><span>Unmatched lines</span><div className="metric-line"><strong>{orderSummary.unmatched}</strong></div><small>SKU must match a dashboard product</small></article>
+                  <article><span>Pedidos WooCommerce</span><div className="metric-line"><strong>{visibleOrders.length}</strong></div><small>Pedidos recientes · {market}</small></article>
+                  <article><span>Ingresos por clientes</span><div className="metric-line"><strong>{formatCurrency(orderSummary.revenueMx, 'MXN')}</strong></div><small>{formatCurrency(orderSummary.revenueUs, 'USD')} · totales WooCommerce</small></article>
+                  <article><span>Ganancia estimada</span><div className="metric-line"><strong>{formatCurrency(orderSummary.profitMx, 'MXN')}</strong></div><small>{formatCurrency(orderSummary.profitUs, 'USD')} · después de los costos CJ</small></article>
+                  <article className={orderSummary.unmatched ? 'attention-card' : ''}><span>Líneas sin vincular</span><div className="metric-line"><strong>{orderSummary.unmatched}</strong></div><small>El SKU debe coincidir con un producto del catálogo</small></article>
                 </div>
-                <div className="table-wrap"><table><thead><tr><th>Woo order</th><th>Store</th><th>Customer</th><th>Status</th><th>Items / CJ link</th><th>Total</th><th>CJ estimated cost</th><th>Profit / loss</th><th>Date</th></tr></thead><tbody>
-                  {visibleOrders.map((order) => <tr key={order.id} className={(order.estimatedProfit !== null && order.estimatedProfit < 0) || order.unmatchedItems ? 'price-alert-row' : ''}><td><strong>#{order.wooOrderId}</strong></td><td><span className={`market-badge ${order.market === 'US' ? 'usa' : 'mexico'}`}><span className={`flag ${order.market === 'US' ? 'us' : 'mx'}`} />{order.market}</span></td><td>{order.customer}</td><td><strong>{order.status}</strong><small>{order.recognizedRevenue ? 'Paid/active revenue' : 'Not counted in revenue'}</small>{order.refund > 0 && <small>Refund {formatCurrency(order.refund, order.currency)}</small>}</td><td>{order.items.map((item) => <small key={item.id} className={item.linked ? 'included' : 'danger-text'}>{item.quantity}× {item.sku || item.name} · {item.linked ? `CJ ${item.cjSku}` : 'SKU not linked'}</small>)}</td><td><strong>{formatCurrency(order.total, order.currency)}</strong><small>Tax {formatCurrency(order.tax, order.currency)} · Shipping {formatCurrency(order.shipping, order.currency)}</small></td><td><strong>{order.unmatchedItems ? 'Incomplete' : formatCurrency(order.estimatedCost, order.currency)}</strong></td><td><strong className={order.estimatedProfit !== null && order.estimatedProfit < 0 ? 'danger-text' : 'included'}>{order.estimatedProfit === null ? 'Unknown' : formatCurrency(order.estimatedProfit, order.currency)}</strong><small>{order.unmatchedItems ? 'Link the SKU to calculate' : 'Estimated'}</small></td><td>{order.date ? new Date(order.date).toLocaleString() : '—'}</td></tr>)}
-                  {!visibleOrders.length && <tr><td colSpan={9} className="empty">{ordersLoading ? 'Loading WooCommerce orders…' : 'No WooCommerce orders found.'}</td></tr>}
+                <div className="table-wrap"><table><thead><tr><th>Pedido WooCommerce</th><th>Tienda</th><th>Cliente</th><th>Estado</th><th>Artículos / vínculo CJ</th><th>Total</th><th>Costo CJ estimado</th><th>Ganancia / pérdida</th><th>Fecha</th></tr></thead><tbody>
+                  {visibleOrders.map((order) => <tr key={order.id} className={(order.estimatedProfit !== null && order.estimatedProfit < 0) || order.unmatchedItems ? 'price-alert-row' : ''}><td><strong>#{order.wooOrderId}</strong></td><td><span className={`market-badge ${order.market === 'US' ? 'usa' : 'mexico'}`}><span className={`flag ${order.market === 'US' ? 'us' : 'mx'}`} />{order.market}</span></td><td>{order.customer}</td><td><strong>{order.status}</strong><small>{order.recognizedRevenue ? 'Ingresos pagados o activos' : 'No incluido en ingresos'}</small>{order.refund > 0 && <small>Reembolso {formatCurrency(order.refund, order.currency)}</small>}</td><td>{order.items.map((item) => <small key={item.id} className={item.linked ? 'included' : 'danger-text'}>{item.quantity}× {item.sku || item.name} · {item.linked ? `CJ ${item.cjSku}` : 'SKU sin vincular'}</small>)}</td><td><strong>{formatCurrency(order.total, order.currency)}</strong><small>Impuestos {formatCurrency(order.tax, order.currency)} · Envío {formatCurrency(order.shipping, order.currency)}</small></td><td><strong>{order.unmatchedItems ? 'Incompleto' : formatCurrency(order.estimatedCost, order.currency)}</strong></td><td><strong className={order.estimatedProfit !== null && order.estimatedProfit < 0 ? 'danger-text' : 'included'}>{order.estimatedProfit === null ? 'Desconocido' : formatCurrency(order.estimatedProfit, order.currency)}</strong><small>{order.unmatchedItems ? 'Vincula el SKU para calcular' : 'Estimado'}</small></td><td>{order.date ? new Date(order.date).toLocaleString('es-MX') : '—'}</td></tr>)}
+                  {!visibleOrders.length && <tr><td colSpan={9} className="empty">{ordersLoading ? 'Cargando pedidos WooCommerce…' : 'No se encontraron pedidos WooCommerce.'}</td></tr>}
                 </tbody></table></div>
               </section>
             )}
 
             {activeView === 'CJ Connection' && (
               <section className="insight-grid">
-                <article><h2>Connection state</h2><div className="big-number">{cjStatusLabel}</div><p>{cjConnection.connected ? 'CJ API v2 is connected. Bulk sync refreshes product cost and inventory; product import also retrieves freight routes.' : cjConnection.message || 'Add CJ_API_KEY to the server environment to enable live synchronization.'}</p><button className="btn primary" onClick={syncCj} disabled={syncing || !cjConnection.connected}><Icon name="refresh" /> {syncButtonLabel}</button></article>
-                <article><h2>Product linking</h2><div className="insight-row"><span>Linked to CJ</span><strong>{cjSummary.linked}</strong></div><div className="insight-row"><span>Unlinked</span><strong>{cjSummary.unlinked}</strong></div><div className="insight-row"><span>Synced at least once</span><strong>{cjSummary.synced}</strong></div><div className="insight-row"><span>Open changes</span><strong>{cjSummary.changes}</strong></div></article>
+                <article><h2>Estado de conexión</h2><div className="big-number">{cjStatusLabel}</div><p>{cjConnection.connected ? 'La API CJ v2 está conectada. La sincronización actualiza costos e inventario; la importación también obtiene las rutas de envío.' : cjConnection.message || 'Configura CJ_API_KEY en el servidor para activar la sincronización.'}</p><button className="btn primary" onClick={syncCj} disabled={syncing || !cjConnection.connected}><Icon name="refresh" /> {syncButtonLabel}</button></article>
+                <article><h2>Vinculación de productos</h2><div className="insight-row"><span>Vinculados a CJ</span><strong>{cjSummary.linked}</strong></div><div className="insight-row"><span>Sin vincular</span><strong>{cjSummary.unlinked}</strong></div><div className="insight-row"><span>Sincronizados al menos una vez</span><strong>{cjSummary.synced}</strong></div><div className="insight-row"><span>Cambios pendientes</span><strong>{cjSummary.changes}</strong></div></article>
               </section>
             )}
 
@@ -1044,42 +1048,42 @@ export default function ProductControl({ user }) {
 
             {activeView === 'Reporting IA' && (
               <section className="mockup-board">
-                <article className="mockup-panel wide"><h2>Olivia One</h2><p>AI analyst for the full Dosalga dashboard: products, margins, shipping, CJ connection, sponsors, socios and reporting readiness.</p><button className="btn primary report-action" onClick={runOliviaOne} disabled={oliviaLoading}><Icon name="refresh" /> {oliviaLoading ? 'Analyzing...' : 'Run Olivia One'}</button>{oliviaReport && <div className="ai-report"><p>{oliviaReport.mode === 'huggingface' ? 'Hugging Face · AI analysis' : 'Rule-based audit · AI unavailable'} · {oliviaReport.source} · {oliviaReport.summary.totals.products} products</p>{oliviaReport.providerError && <p role="status">{oliviaReport.providerError}</p>}<strong>{oliviaReport.analysis.title}</strong><p>{oliviaReport.analysis.executiveSummary}</p>{oliviaReport.analysis.priorities?.map((item) => <div key={item} className="kanban-row"><span>{item}</span><em>Priority</em></div>)}</div>}</article>
-                {oliviaReport && <article className="mockup-panel wide"><h2>All anomalies · highest priority first ({oliviaReport.summary.anomalies.length})</h2><p>Amounts compared in USD. A currency mismatch requires verification, never automatic conversion.</p>{oliviaReport.summary.anomalies.map(item => <div className={`audit-item ${item.critical ? 'critical' : ''}`} key={item.id}><button onClick={() => { setActiveView('Products'); setMarket('All'); setCategory('All categories'); setShippingFilter('All shipping'); setMarginFilter('All margins'); setQuery(item.sku || item.name);  }}>{item.sku} · {item.name}</button><p>{item.siteId} · Store {formatCurrency(item.salePrice, item.currency)} ≈ {formatCurrency(item.saleUsd, 'USD')} · CJ {formatCurrency(item.costUsd, 'USD')}</p>{item.issues.map(issue => <p key={issue.code}><strong>{issue.message}</strong> — {issue.action}</p>)}</div>)}</article>}
-                <article className="mockup-panel"><h2>AI queue</h2><div className="kanban-row"><span>Products to push in ads</span><strong>{marginSummary.best.length}</strong><em>Ready</em></div><div className="kanban-row"><span>Low margin warnings</span><strong>{marginSummary.low.length}</strong><em>Review</em></div><div className="kanban-row"><span>Shipping risk alerts</span><strong>{routeSummary.reduce((sum, route) => sum + route.alerts, 0)}</strong><em>Open</em></div></article>
-                <article className="mockup-panel"><h2>Recommendations</h2>{oliviaReport ? oliviaReport.analysis.recommendations?.map((item) => <p key={item}>{item}</p>) : <p>Run Olivia One to generate operational recommendations from the current dashboard data.</p>}</article>
+                <article className="mockup-panel wide"><h2>Olivia One</h2><p>Análisis del administrador Dosalga: productos, márgenes, envío, conexión CJ, patrocinadores, socios e informes.</p><button className="btn primary report-action" onClick={runOliviaOne} disabled={oliviaLoading}><Icon name="refresh" /> {oliviaLoading ? 'Analizando…' : 'Ejecutar Olivia One'}</button>{oliviaReport && <div className="ai-report"><p>{oliviaReport.mode === 'huggingface' ? 'Hugging Face · análisis con IA' : 'Auditoría por reglas · IA no disponible'} · {oliviaReport.source} · {oliviaReport.summary.totals.products} products</p>{oliviaReport.providerError && <p role="status">{oliviaReport.providerError}</p>}<strong>{oliviaReport.analysis.title}</strong><p>{oliviaReport.analysis.executiveSummary}</p>{oliviaReport.analysis.priorities?.map((item) => <div key={item} className="kanban-row"><span>{item}</span><em>Prioridad</em></div>)}</div>}</article>
+                {oliviaReport && <article className="mockup-panel wide"><h2>Todas las anomalías · mayor prioridad primero ({oliviaReport.summary.anomalies.length})</h2><p>Importes comparados en USD. Una diferencia de moneda requiere revisión; no se convierte automáticamente.</p>{oliviaReport.summary.anomalies.map(item => <div className={`audit-item ${item.critical ? 'critical' : ''}`} key={item.id}><button onClick={() => { setActiveView('Products'); setMarket('All'); setCategory('All categories'); setShippingFilter('All shipping'); setMarginFilter('All margins'); setQuery(item.sku || item.name);  }}>{item.sku} · {item.name}</button><p>{item.siteId} · Store {formatCurrency(item.salePrice, item.currency)} ≈ {formatCurrency(item.saleUsd, 'USD')} · CJ {formatCurrency(item.costUsd, 'USD')}</p>{item.issues.map(issue => <p key={issue.code}><strong>{issue.message}</strong> — {issue.action}</p>)}</div>)}</article>}
+                <article className="mockup-panel"><h2>Pendientes de IA</h2><div className="kanban-row"><span>Productos para anunciar</span><strong>{marginSummary.best.length}</strong><em>Listo</em></div><div className="kanban-row"><span>Alertas de margen bajo</span><strong>{marginSummary.low.length}</strong><em>Revisar</em></div><div className="kanban-row"><span>Riesgos de envío</span><strong>{routeSummary.reduce((sum, route) => sum + route.alerts, 0)}</strong><em>Pendiente</em></div></article>
+                <article className="mockup-panel"><h2>Recomendaciones</h2>{oliviaReport ? oliviaReport.analysis.recommendations?.map((item) => <p key={item}>{item}</p>) : <p>Ejecuta Olivia One para obtener recomendaciones con los datos actuales del administrador.</p>}</article>
               </section>
             )}
 
             {activeView === 'Reporting & Analytics BI' && (
               <section className="mockup-board">
-                <article className="mockup-panel wide"><h2>BI command center</h2><div className="bi-metric-row"><div><span>Net margin monitor</span><strong>{formatPercent(metrics.averageMargin)}</strong></div><div><span>Products analyzed</span><strong>{metrics.total}</strong></div><div><span>Shipping alerts</span><strong>{routeSummary.reduce((sum, route) => sum + route.alerts, 0)}</strong></div></div><div className="bi-bars">{marginSummary.best.map(({ product, margin }) => <div key={product.id}><span>{product.name}</span><i style={{ width: `${Math.max(8, Math.min(100, margin.marginRate * 100))}%` }} /></div>)}</div></article>
-                <article className="mockup-panel"><h2>Dashboards</h2><div className="kanban-row"><span>Sales by store</span><em>Planned</em></div><div className="kanban-row"><span>Margin snapshots</span><em>Planned</em></div><div className="kanban-row"><span>Best sellers</span><em>Planned</em></div><div className="kanban-row"><span>Sponsor ROI</span><em>Planned</em></div></article>
-                <article className="mockup-panel"><h2>Exports</h2><p>CSV and BI-ready datasets for products, orders, margins, stock, shipping, sponsors and socios once Postgres is connected.</p><button className="btn secondary report-action" onClick={exportCsv}><Icon name="upload" /> Export products CSV</button></article>
+                <article className="mockup-panel wide"><h2>Centro de análisis BI</h2><div className="bi-metric-row"><div><span>Control de margen neto</span><strong>{formatPercent(metrics.averageMargin)}</strong></div><div><span>Productos analizados</span><strong>{metrics.total}</strong></div><div><span>Alertas de envío</span><strong>{routeSummary.reduce((sum, route) => sum + route.alerts, 0)}</strong></div></div><div className="bi-bars">{marginSummary.best.map(({ product, margin }) => <div key={product.id}><span>{product.name}</span><i style={{ width: `${Math.max(8, Math.min(100, margin.marginRate * 100))}%` }} /></div>)}</div></article>
+                <article className="mockup-panel"><h2>Paneles</h2><div className="kanban-row"><span>Ventas por tienda</span><em>Previsto</em></div><div className="kanban-row"><span>Historial de márgenes</span><em>Previsto</em></div><div className="kanban-row"><span>Más vendidos</span><em>Previsto</em></div><div className="kanban-row"><span>Retorno de patrocinadores</span><em>Previsto</em></div></article>
+                <article className="mockup-panel"><h2>Exportaciones</h2><p>Datos CSV y BI de productos, pedidos, márgenes, inventario, envío, patrocinadores y socios con PostgreSQL conectado.</p><button className="btn secondary report-action" onClick={exportCsv}><Icon name="upload" /> Exportar productos CSV</button></article>
               </section>
             )}
 
             {activeView === 'Products' && <section className="catalog-card">
-              <div className="catalog-head"><div className="tabs" role="tablist" aria-label="Product status filters">
-                <button type="button" role="tab" aria-selected={productTab === 'all'} className={`tab ${productTab === 'all' ? 'active' : ''}`} onClick={() => selectProductTab('all')}>Produits avec prix <span>{tabCounts.all}</span></button>
-                <button type="button" role="tab" aria-selected={productTab === 'active'} className={`tab validated-tab ${productTab === 'active' ? 'active' : ''}`} onClick={() => selectProductTab('active')}>Validés <span>{tabCounts.active}</span></button>
-                <button type="button" role="tab" aria-selected={productTab === 'review'} className={`tab alert-tab ${productTab === 'review' ? 'active' : ''}`} onClick={() => selectProductTab('review')}>À vérifier <span>{tabCounts.review}</span></button>
-                <button type="button" role="tab" aria-selected={productTab === 'unpriced'} className={`tab draft-tab ${productTab === 'unpriced' ? 'active' : ''}`} onClick={() => selectProductTab('unpriced')}>Produits sans prix <span>{tabCounts.unpriced}</span></button>
-                <button type="button" role="tab" aria-selected={productTab === 'blocked'} className={`tab ${productTab === 'blocked' ? 'active' : ''}`} onClick={() => selectProductTab('blocked')}>Bloqués <span>{tabCounts.blocked}</span></button>
-              </div><button className="export" onClick={exportCsv}><Icon name="upload" /> Export CSV</button></div>
+              <div className="catalog-head"><div className="tabs" role="tablist" aria-label="Filtros por estado de producto">
+                <button type="button" role="tab" aria-selected={productTab === 'all'} className={`tab ${productTab === 'all' ? 'active' : ''}`} onClick={() => selectProductTab('all')}>Productos con precio <span>{tabCounts.all}</span></button>
+                <button type="button" role="tab" aria-selected={productTab === 'active'} className={`tab validated-tab ${productTab === 'active' ? 'active' : ''}`} onClick={() => selectProductTab('active')}>Validados <span>{tabCounts.active}</span></button>
+                <button type="button" role="tab" aria-selected={productTab === 'review'} className={`tab alert-tab ${productTab === 'review' ? 'active' : ''}`} onClick={() => selectProductTab('review')}>Por revisar <span>{tabCounts.review}</span></button>
+                <button type="button" role="tab" aria-selected={productTab === 'unpriced'} className={`tab draft-tab ${productTab === 'unpriced' ? 'active' : ''}`} onClick={() => selectProductTab('unpriced')}>Productos sin precio <span>{tabCounts.unpriced}</span></button>
+                <button type="button" role="tab" aria-selected={productTab === 'blocked'} className={`tab ${productTab === 'blocked' ? 'active' : ''}`} onClick={() => selectProductTab('blocked')}>Bloqueados <span>{tabCounts.blocked}</span></button>
+              </div><button className="export" onClick={exportCsv}><Icon name="upload" /> Exportar CSV</button></div>
               <div className="filters">
-                <label className="search-box"><Icon name="search" /><input value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Search product, SKU or brand" /></label>
-                <label className="select-wrap"><select value={category} onChange={(event) => setCategory(event.target.value)}>{categories.map((item) => <option key={item}>{item}</option>)}</select><Icon name="chevron" size={15} /></label>
-                <label className="select-wrap"><select value={shippingFilter} onChange={(event) => setShippingFilter(event.target.value)}><option>All shipping</option><option>Included</option><option>Separate</option></select><Icon name="chevron" size={15} /></label>
-                <label className="select-wrap"><select value={marginFilter} onChange={(event) => setMarginFilter(event.target.value)}><option>All margins</option><option>Under 35%</option><option>35% and up</option></select><Icon name="chevron" size={15} /></label>
-                <div className="daily-fx-badge">{fx?.rate ? <><a href={fx.sourceUrl} target="_blank" rel="noreferrer">Taux officiel DOF · 1 USD = {Number(fx.rate).toFixed(4)} MXN</a><small>1 MXN = {(1 / Number(fx.rate)).toFixed(6)} USD · Dernière publication : {fx.date}</small><small>{fx.stale ? '⚠ Actualisation indisponible · dernier taux récupéré' : 'Actualisation automatique · vérification chaque heure'}</small></> : 'Taux officiel DOF indisponible'}</div>
-                <span className="result-count">{filtered.length} produits · {retainedIds ? 'Ordre conservé pendant vos modifications' : productTab === 'blocked' ? 'Vente bloquée' : productTab === 'unpriced' ? 'Prix de vente à définir' : 'À vérifier en priorité'}</span>
-                {retainedIds && <button type="button" className="btn secondary" onClick={() => { setRetainedCatalogue(null); setProductPage(1); }}>Actualiser le classement</button>}
+                <label className="search-box"><Icon name="search" /><input value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Buscar producto, SKU o marca" /></label>
+                <label className="select-wrap"><select value={category} onChange={(event) => setCategory(event.target.value)}>{categories.map((item) => <option key={item} value={item}>{item === 'All categories' ? 'Todas las categorías' : item}</option>)}</select><Icon name="chevron" size={15} /></label>
+                <label className="select-wrap"><select value={shippingFilter} onChange={(event) => setShippingFilter(event.target.value)}><option value="All shipping">Todos los envíos</option><option value="Included">Envío incluido</option><option value="Separate">Envío por separado</option></select><Icon name="chevron" size={15} /></label>
+                <label className="select-wrap"><select value={marginFilter} onChange={(event) => setMarginFilter(event.target.value)}><option value="All margins">Todos los márgenes</option><option value="Under 35%">Menos del 35 %</option><option value="35% and up">35 % o más</option></select><Icon name="chevron" size={15} /></label>
+                <div className="daily-fx-badge">{fx?.rate ? <><a href={fx.sourceUrl} target="_blank" rel="noreferrer">Tipo de cambio oficial DOF · 1 USD = {Number(fx.rate).toFixed(4)} MXN</a><small>1 MXN = {(1 / Number(fx.rate)).toFixed(6)} USD · Última publicación: {fx.date}</small><small>{fx.stale ? '⚠ No se pudo actualizar · último tipo de cambio obtenido' : 'Actualización automática · revisión cada hora'}</small></> : 'Tipo de cambio oficial DOF no disponible'}</div>
+                <span className="result-count">{filtered.length} productos · {retainedIds ? 'Orden conservado durante la edición' : productTab === 'blocked' ? 'Venta bloqueada' : productTab === 'unpriced' ? 'Precio de venta por definir' : 'Revisar primero'}</span>
+                {retainedIds && <button type="button" className="btn secondary" onClick={() => { setRetainedCatalogue(null); setProductPage(1); }}>Actualizar el orden</button>}
               </div>
               <CataloguePagination {...paginationProps} />
               <div className="table-wrap">
                 <table>
-                  <thead><tr><th className="product-col">Product / brand</th><th>Store</th><th>FX Shipping COST · USD</th><th>Railway price</th><th>CJ cost USD</th><th>Sale price</th><th>Update WooCommerce price</th><th>Temu</th><th>Amazon</th><th>Route & ETA</th><th>Stock</th><th>Margin</th><th>Editor</th><th>Sync</th><th /></tr></thead>
+                  <thead><tr><th className="product-col">Producto / marca</th><th>Tienda</th><th>Costo de envío · USD</th><th>Precio Railway</th><th>Costo CJ · USD</th><th>Precio de venta</th><th>Actualizar precio WooCommerce</th><th>Temu</th><th>Amazon</th><th>Ruta y plazo</th><th>Inventario</th><th>Margen</th><th>Editor</th><th>Sincronización</th><th /></tr></thead>
                   <tbody>{pageProducts.map((product) => {
                     const margin = calculateProductMargin(product);
                     const percent = Math.round(margin.marginRate * 100);
@@ -1088,7 +1092,7 @@ export default function ProductControl({ user }) {
                     const pendingListing = needsWooListing(product);
                     return (
                       <tr key={product.id} className={productRowClass(product, audit)} onFocusCapture={retainWorkingCatalogue}>
-                        <td><div className="product-cell"><ProductVisual product={product} /><div><strong>{product.productUrl ? <a href={product.productUrl} target="_blank" rel="noreferrer">{product.name}</a> : product.name}</strong><span>{product.brand} · {product.sku}</span>{product.marketImport?.status === 'pending_us_review' && <small className="status review">Import MX · prix et livraison US à préparer{product.marketImport.sourceBlocked ? ' · source bloquée' : ''}</small>}<small className={`status ${product.wooFrozen ? 'blocked' : product.status === 'paused' || product.status === 'review' ? 'review' : product.stock <= 10 ? 'low-stock' : ''}`}>{product.wooFrozen ? 'Bloqué dans WooCommerce' : pendingListing ? 'Brouillon · à lister dans WooCommerce' : product.status}</small>{audit.issues.length > 0 && <small className="product-alert-reason">⚠ {audit.issues[0].message}</small>}<CatalogSources product={product} />{product.wooFrozen ? <span className="sale-blocked-badge">⛔ Vente bloquée</span> : wooListingIdentity(product) && <button type="button" className="block-sale-button" disabled={blockingProductId === product.id} onClick={() => blockProductSale(product)}>{blockingProductId === product.id ? 'Blocage…' : 'Bloquer la vente'}</button>}</div></div></td>
+                        <td><div className="product-cell"><ProductVisual product={product} /><div><strong>{product.productUrl ? <a href={product.productUrl} target="_blank" rel="noreferrer">{product.name}</a> : product.name}</strong><span>{product.brand} · {product.sku}</span>{product.marketImport?.status === 'pending_us_review' && <small className="status review">Importado de MX · preparar precio y envío para US{product.marketImport.sourceBlocked ? ' · origen bloqueado' : ''}</small>}<small className={`status ${product.wooFrozen ? 'blocked' : product.status === 'paused' || product.status === 'review' ? 'review' : product.stock <= 10 ? 'low-stock' : ''}`}>{product.wooFrozen ? 'Bloqueado en WooCommerce' : pendingListing ? 'Borrador · agregar a WooCommerce' : productStatusLabels[product.status] || product.status}</small>{audit.issues.length > 0 && <small className="product-alert-reason">⚠ {audit.issues[0].message}</small>}<CatalogSources product={product} />{product.wooFrozen ? <span className="sale-blocked-badge">⛔ Venta bloqueada</span> : wooListingIdentity(product) && <button type="button" className="block-sale-button" disabled={blockingProductId === product.id} onClick={() => blockProductSale(product)}>{blockingProductId === product.id ? 'Bloqueando…' : 'Bloquear la venta'}</button>}</div></div></td>
                         <td><span className={`market-badge ${marketFor(product) === 'USA' ? 'usa' : 'mexico'}`}>{marketFor(product) !== 'Both' && <span className={`flag ${marketFor(product) === 'USA' ? 'us' : 'mx'}`} />}{marketFor(product)}</span></td>
                         <td className="shipping-cost-cell"><VariantFreight product={product} onUpdated={(id, freight) => setProducts(current => current.map(item => item.id === id ? { ...item, variantFreight: freight } : item))} /></td>
                         <RailwayPriceCell product={product} />
@@ -1099,17 +1103,17 @@ export default function ProductControl({ user }) {
                           const offer = product.competitors?.[competitorName.toLowerCase()];
                           const competitorTotal = offer ? Number(offer.price) + (offer.shippingIncluded ? 0 : Number(offer.shippingCost || 0)) : null;
                           const difference = offer ? Number(product.salePrice) - competitorTotal : null;
-                          return <td key={competitorName} className="competitor-cell"><button type="button" onClick={() => openCompetitorEditor(product, competitorName)}><strong>{offer ? formatCurrency(offer.price, offer.currencyCode || product.saleCurrency) : '+ Add price'}</strong><small className={offer?.shippingIncluded ? 'included' : 'separate'}>{offer ? (offer.shippingIncluded ? '● Shipping included' : `○ + ${formatCurrency(offer.shippingCost, offer.currencyCode || product.saleCurrency)} shipping`) : `Manual · ${marketFor(product)}`}</small>{offer && <small>{`${difference >= 0 ? '+' : ''}${formatCurrency(difference, product.saleCurrency)} vs landed price`}</small>}</button></td>;
+                          return <td key={competitorName} className="competitor-cell"><button type="button" onClick={() => openCompetitorEditor(product, competitorName)}><strong>{offer ? formatCurrency(offer.price, offer.currencyCode || product.saleCurrency) : '+ Agregar precio'}</strong><small className={offer?.shippingIncluded ? 'included' : 'separate'}>{offer ? (offer.shippingIncluded ? '● Envío incluido' : `○ + ${formatCurrency(offer.shippingCost, offer.currencyCode || product.saleCurrency)} de envío`) : `Manual · ${marketFor(product)}`}</small>{offer && <small>{`${difference >= 0 ? '+' : ''}${formatCurrency(difference, product.saleCurrency)} vs precio con envío`}</small>}</button></td>;
                         })}
-                        <td><strong className="route">{product.shippingOrigin} <span>→</span> {product.shippingDestination}</strong><small>{product.transportMethod} · {product.minDeliveryDays}-{product.maxDeliveryDays} days</small></td>
-                        <td><strong className={product.stock <= 10 ? 'danger-text' : ''}>{product.stock}</strong><small>{product.stock <= 10 ? 'Low stock' : 'Available'}</small></td>
-                        <td><div className={`margin-ring ${percent < 35 ? 'warning' : ''}`} style={{ '--margin': `${Math.max(0, Math.min(100, percent)) * 3.6}deg` }}><span>{percent}%</span></div><small>{formatCurrency(margin.profit, margin.saleCurrency)}</small><small>{margin.variantFreightComplete === true ? 'Minimum des variantes' : margin.variantFreightComplete === false ? 'Provisoire · devis incomplets' : 'Transport par variante à vérifier'}</small></td>
-                        <td><strong>{product.editor || 'System'}</strong><small>{product.fxUpdatedAt ? new Date(product.fxUpdatedAt).toLocaleString() : 'Import'}</small></td>
-                        <td><small>{product.lastCjSyncAt ? new Date(product.lastCjSyncAt).toLocaleString() : 'Never'}</small>{Boolean(product.cjChangeReport?.length) && <small className="danger-text">{product.cjChangeReport.length} changes</small>}</td>
-                        <td><button className="row-menu" onClick={() => openEditProduct(product)} aria-label={`Edit ${product.name}`}><Icon name="dots" /></button></td>
+                        <td><strong className="route">{product.shippingOrigin} <span>→</span> {product.shippingDestination}</strong><small>{product.transportMethod} · {product.minDeliveryDays}-{product.maxDeliveryDays} días</small></td>
+                        <td><strong className={product.stock <= 10 ? 'danger-text' : ''}>{product.stock}</strong><small>{product.stock <= 10 ? 'Inventario bajo' : 'Disponible'}</small></td>
+                        <td><div className={`margin-ring ${percent < 35 ? 'warning' : ''}`} style={{ '--margin': `${Math.max(0, Math.min(100, percent)) * 3.6}deg` }}><span>{percent}%</span></div><small>{formatCurrency(margin.profit, margin.saleCurrency)}</small><small>{margin.variantFreightComplete === true ? 'Mínimo entre variantes' : margin.variantFreightComplete === false ? 'Provisional · cotizaciones incompletas' : 'Envío por variante por revisar'}</small></td>
+                        <td><strong>{product.editor || 'Sistema'}</strong><small>{product.fxUpdatedAt ? new Date(product.fxUpdatedAt).toLocaleString('es-MX') : 'Importación'}</small></td>
+                        <td><small>{product.lastCjSyncAt ? new Date(product.lastCjSyncAt).toLocaleString('es-MX') : 'Nunca'}</small>{Boolean(product.cjChangeReport?.length) && <small className="danger-text">{product.cjChangeReport.length} cambios</small>}</td>
+                        <td><button className="row-menu" onClick={() => openEditProduct(product)} aria-label={`Editar ${product.name}`}><Icon name="dots" /></button></td>
                       </tr>
                     );
-                  })}{!pageProducts.length && <tr><td colSpan={15} className="empty" role="status">{productsLoading ? 'Chargement des produits…' : error ? 'Chargement impossible. Réessayez en actualisant la page.' : 'No products match these filters.'}</td></tr>}</tbody>
+                  })}{!pageProducts.length && <tr><td colSpan={15} className="empty" role="status">{productsLoading ? 'Cargando productos…' : error ? 'No se pudieron cargar los datos. Actualiza la página para reintentar.' : 'Ningún producto coincide con estos filtros.'}</td></tr>}</tbody>
                 </table>
               </div>
               <CataloguePagination {...paginationProps} />
@@ -1120,57 +1124,57 @@ export default function ProductControl({ user }) {
         {modalOpen && (
           <div className="modal-backdrop" onMouseDown={(event) => event.target === event.currentTarget && setModalOpen(false)}>
             <form className="modal" role="dialog" aria-modal="true" aria-labelledby="modal-title" onSubmit={saveProduct}>
-              <div className="modal-head"><div><span>{editingProduct.id ? 'EDIT CATALOG ITEM' : 'NEW CATALOG ITEM'}</span><h2 id="modal-title">{editingProduct.id ? 'Edit product' : 'Add a product'}</h2></div><button type="button" onClick={() => setModalOpen(false)} aria-label="Close"><Icon name="close" /></button></div>
+              <div className="modal-head"><div><span>{editingProduct.id ? 'EDITAR PRODUCTO DEL CATÁLOGO' : 'NUEVO PRODUCTO DEL CATÁLOGO'}</span><h2 id="modal-title">{editingProduct.id ? 'Editar producto' : 'Agregar un producto'}</h2></div><button type="button" onClick={() => setModalOpen(false)} aria-label="Cerrar"><Icon name="close" /></button></div>
               <div className="modal-body">
-                <div className="cj-import"><span className="cj-mark">CJ</span><div><strong>Import from CJdropshipping</strong><p>Paste a CJ product URL, PID or SKU to prefill costs, stock and shipping routes.</p></div><button type="button" onClick={importCj}>Import</button></div>
-                <label>CJ URL, PID or SKU<input value={editingProduct.cjProductUrl || editingProduct.pid || editingProduct.cjSku} onChange={(event) => updateField('cjProductUrl', event.target.value)} placeholder="CJNS-24018" /></label>
-                <label>Product name<input required value={editingProduct.name} onChange={(event) => updateField('name', event.target.value)} placeholder="Essential Training Set" /></label>
-                <div className="form-grid"><label>Store<select value={editingProduct.siteId} onChange={(event) => updateField('siteId', event.target.value)}><option value="dosalga-usa">Dosalga USA</option><option value="dosalga-mexico">Dosalga México</option><option value="both">Both stores</option></select></label><label>Brand<input value={editingProduct.brand} onChange={(event) => updateField('brand', event.target.value)} /></label></div>
-                <div className="form-grid"><label>Category<input value={editingProduct.category} onChange={(event) => updateField('category', event.target.value)} /></label><label>SKU Dosalga<input value={editingProduct.sku} onChange={(event) => updateField('sku', event.target.value)} /></label></div>
-                <div className="form-grid three"><label>Origin currency<select value={editingProduct.sourceCurrency} onChange={(event) => { const sourceCurrency = event.target.value; setEditingProduct((current) => ({ ...current, sourceCurrency, sourceManagedByAdmin: true, salePrice: convertSourcePrice(current.sourcePrice, sourceCurrency, current.saleCurrency, current.exchangeRate) })); }}><option>USD</option><option>MXN</option></select></label><label>Origin price<input type="number" step="0.01" value={editingProduct.sourcePrice} onChange={(event) => { const sourcePrice = Number(event.target.value); setEditingProduct((current) => ({ ...current, sourcePrice, sourceManagedByAdmin: true, salePrice: convertSourcePrice(sourcePrice, current.sourceCurrency, current.saleCurrency, current.exchangeRate) })); }} /></label><label>Store currency<input value={editingProduct.saleCurrency} readOnly /></label></div>
-                <div className="form-grid three"><label>FX USD/MXN<input type="number" step="0.01" value={editingProduct.exchangeRate} onChange={(event) => { const exchangeRate = Number(event.target.value); setEditingProduct((current) => ({ ...current, exchangeRate, sourceManagedByAdmin: true, salePrice: convertSourcePrice(current.sourcePrice, current.sourceCurrency, current.saleCurrency, exchangeRate) })); }} /></label><label>Calculated sale price<input type="number" step="0.01" value={editingProduct.salePrice} readOnly /></label><label>CJ cost USD<input type="number" step="0.01" value={editingProduct.cjCost} onChange={(event) => updateField('cjCost', Number(event.target.value))} /></label></div>
-                <div className="form-grid"><label>Shipping price<input type="number" step="0.01" value={editingProduct.shippingCost} onChange={(event) => updateField('shippingCost', Number(event.target.value))} /></label><label>Shipping mode<select value={editingProduct.shippingIncluded ? 'included' : 'separate'} onChange={(event) => updateField('shippingIncluded', event.target.value === 'included')}><option value="included">Included in price</option><option value="separate">Charged separately</option></select></label></div>
-                <div className="form-grid three"><label>Origin<input value={editingProduct.shippingOrigin} onChange={(event) => updateField('shippingOrigin', event.target.value)} /></label><label>Destination<input value={editingProduct.shippingDestination} onChange={(event) => updateField('shippingDestination', event.target.value)} /></label><label>Method<input value={editingProduct.transportMethod} onChange={(event) => updateField('transportMethod', event.target.value)} /></label></div>
-                <div className="form-grid three"><label>Min days<input type="number" value={editingProduct.minDeliveryDays} onChange={(event) => updateField('minDeliveryDays', Number(event.target.value))} /></label><label>Max days<input type="number" value={editingProduct.maxDeliveryDays} onChange={(event) => updateField('maxDeliveryDays', Number(event.target.value))} /></label><label>Stock<input type="number" value={editingProduct.stock} onChange={(event) => updateField('stock', Number(event.target.value))} /></label></div>
-                <div className="form-grid"><label>Status<select value={editingProduct.status} onChange={(event) => updateField('status', event.target.value)}><option value="review">Review</option><option value="approved">Active</option><option value="ordered">Ordered</option><option value="paused">Paused</option></select></label><label>SKU/PID CJ<input value={editingProduct.cjSku || editingProduct.pid} onChange={(event) => updateField('cjSku', event.target.value)} /></label></div>
-                <div className="preview-margin"><span>Estimated margin</span><strong>{formatPercent(currentMargin.marginRate)}</strong><small>{formatCurrency(currentMargin.profit, currentMargin.saleCurrency)} net · sale price - CJ cost{editingProduct.shippingIncluded ? ' - included shipping' : ''}</small></div>
+                <div className="cj-import"><span className="cj-mark">CJ</span><div><strong>Importar desde CJdropshipping</strong><p>Pega un enlace de producto CJ, PID o SKU para completar costos, inventario y rutas de envío.</p></div><button type="button" onClick={importCj}>Importar</button></div>
+                <label>Enlace CJ, PID o SKU<input value={editingProduct.cjProductUrl || editingProduct.pid || editingProduct.cjSku} onChange={(event) => updateField('cjProductUrl', event.target.value)} placeholder="CJNS-24018" /></label>
+                <label>Nombre del producto<input required value={editingProduct.name} onChange={(event) => updateField('name', event.target.value)} placeholder="Essential Training Set" /></label>
+                <div className="form-grid"><label>Tienda<select value={editingProduct.siteId} onChange={(event) => updateField('siteId', event.target.value)}><option value="dosalga-usa">Dosalga USA</option><option value="dosalga-mexico">Dosalga México</option><option value="both">Ambas tiendas</option></select></label><label>Marca<input value={editingProduct.brand} onChange={(event) => updateField('brand', event.target.value)} /></label></div>
+                <div className="form-grid"><label>Categoría<input value={editingProduct.category} onChange={(event) => updateField('category', event.target.value)} /></label><label>SKU Dosalga<input value={editingProduct.sku} onChange={(event) => updateField('sku', event.target.value)} /></label></div>
+                <div className="form-grid three"><label>Moneda de origen<select value={editingProduct.sourceCurrency} onChange={(event) => { const sourceCurrency = event.target.value; setEditingProduct((current) => ({ ...current, sourceCurrency, sourceManagedByAdmin: true, salePrice: convertSourcePrice(current.sourcePrice, sourceCurrency, current.saleCurrency, current.exchangeRate) })); }}><option>USD</option><option>MXN</option></select></label><label>Precio de origen<input type="number" step="0.01" value={editingProduct.sourcePrice} onChange={(event) => { const sourcePrice = Number(event.target.value); setEditingProduct((current) => ({ ...current, sourcePrice, sourceManagedByAdmin: true, salePrice: convertSourcePrice(sourcePrice, current.sourceCurrency, current.saleCurrency, current.exchangeRate) })); }} /></label><label>Moneda de la tienda<input value={editingProduct.saleCurrency} readOnly /></label></div>
+                <div className="form-grid three"><label>FX USD/MXN<input type="number" step="0.01" value={editingProduct.exchangeRate} onChange={(event) => { const exchangeRate = Number(event.target.value); setEditingProduct((current) => ({ ...current, exchangeRate, sourceManagedByAdmin: true, salePrice: convertSourcePrice(current.sourcePrice, current.sourceCurrency, current.saleCurrency, exchangeRate) })); }} /></label><label>Precio de venta calculado<input type="number" step="0.01" value={editingProduct.salePrice} readOnly /></label><label>Costo CJ · USD<input type="number" step="0.01" value={editingProduct.cjCost} onChange={(event) => updateField('cjCost', Number(event.target.value))} /></label></div>
+                <div className="form-grid"><label>Costo de envío<input type="number" step="0.01" value={editingProduct.shippingCost} onChange={(event) => updateField('shippingCost', Number(event.target.value))} /></label><label>Modalidad de envío<select value={editingProduct.shippingIncluded ? 'included' : 'separate'} onChange={(event) => updateField('shippingIncluded', event.target.value === 'included')}><option value="included">Incluido en el precio</option><option value="separate">Cobrado por separado</option></select></label></div>
+                <div className="form-grid three"><label>Origen<input value={editingProduct.shippingOrigin} onChange={(event) => updateField('shippingOrigin', event.target.value)} /></label><label>Destino<input value={editingProduct.shippingDestination} onChange={(event) => updateField('shippingDestination', event.target.value)} /></label><label>Método<input value={editingProduct.transportMethod} onChange={(event) => updateField('transportMethod', event.target.value)} /></label></div>
+                <div className="form-grid three"><label>Días mínimos<input type="number" value={editingProduct.minDeliveryDays} onChange={(event) => updateField('minDeliveryDays', Number(event.target.value))} /></label><label>Días máximos<input type="number" value={editingProduct.maxDeliveryDays} onChange={(event) => updateField('maxDeliveryDays', Number(event.target.value))} /></label><label>Inventario<input type="number" value={editingProduct.stock} onChange={(event) => updateField('stock', Number(event.target.value))} /></label></div>
+                <div className="form-grid"><label>Estado<select value={editingProduct.status} onChange={(event) => updateField('status', event.target.value)}><option value="review">Revisar</option><option value="approved">Activo</option><option value="ordered">Pedido realizado</option><option value="paused">Pausado</option></select></label><label>SKU/PID CJ<input value={editingProduct.cjSku || editingProduct.pid} onChange={(event) => updateField('cjSku', event.target.value)} /></label></div>
+                <div className="preview-margin"><span>Margen estimado</span><strong>{formatPercent(currentMargin.marginRate)}</strong><small>{formatCurrency(currentMargin.profit, currentMargin.saleCurrency)} neto · precio de venta - costo CJ{editingProduct.shippingIncluded ? ' - envío incluido' : ''}</small></div>
               </div>
-              <div className="modal-actions">{editingProduct.id && <button type="button" className="btn danger" onClick={() => archiveProduct(editingProduct)}>Archive</button>}<button type="button" className="btn secondary" onClick={() => setModalOpen(false)}>Cancel</button><button className="btn primary" type="submit">{editingProduct.id ? 'Save product' : 'Create product'}</button></div>
+              <div className="modal-actions">{editingProduct.id && <button type="button" className="btn danger" onClick={() => archiveProduct(editingProduct)}>Archivar</button>}<button type="button" className="btn secondary" onClick={() => setModalOpen(false)}>Cancelar</button><button className="btn primary" type="submit">{editingProduct.id ? 'Guardar producto' : 'Crear producto'}</button></div>
             </form>
           </div>
         )}
         {pricingRulesOpen && (
           <div className="modal-backdrop" onMouseDown={(event) => event.target === event.currentTarget && setPricingRulesOpen(false)}>
             <form className="modal pricing-rules-modal" role="dialog" aria-modal="true" aria-labelledby="pricing-rules-title" onSubmit={savePricingRule}>
-              <div className="modal-head"><div><span>CATALOGUE CONTROL</span><h2 id="pricing-rules-title">Price rules</h2></div><button type="button" onClick={() => setPricingRulesOpen(false)} aria-label="Close"><Icon name="close" /></button></div>
+              <div className="modal-head"><div><span>CONTROL DEL CATÁLOGO</span><h2 id="pricing-rules-title">Reglas de precios</h2></div><button type="button" onClick={() => setPricingRulesOpen(false)} aria-label="Cerrar"><Icon name="close" /></button></div>
               <div className="modal-body">
-                <p className="history-note">These rules are stored in Railway PostgreSQL and applied during the next WP import. They prevent storefront conversions from being applied twice.</p>
-                {pricingRulesLoading ? <p className="history-note">Loading rules…</p> : <>
-                  <div className="form-grid"><label>Store<select value={pricingRuleDraft.storeCode} onChange={(event) => setPricingRuleDraft((current) => ({ ...current, storeCode: event.target.value }))}><option value="MX">Dosalga México</option><option value="US">Dosalga USA</option></select></label><label>Category slug<input required value={pricingRuleDraft.categorySlug} onChange={(event) => setPricingRuleDraft((current) => ({ ...current, categorySlug: event.target.value }))} placeholder="caps" /></label></div>
-                  <div className="form-grid"><label>Imported/source currency<select value={pricingRuleDraft.sourceCurrency} onChange={(event) => setPricingRuleDraft((current) => ({ ...current, sourceCurrency: event.target.value }))}><option>MXN</option><option>USD</option></select></label><label>Dashboard/display currency<select value={pricingRuleDraft.displayCurrency} onChange={(event) => setPricingRuleDraft((current) => ({ ...current, displayCurrency: event.target.value }))}><option>MXN</option><option>USD</option></select></label></div>
-                  <div className="form-grid"><label>Price mode<select value={pricingRuleDraft.priceMode} onChange={(event) => setPricingRuleDraft((current) => ({ ...current, priceMode: event.target.value }))}><option value="native">Native Woo price</option><option value="storefront">Storefront display price</option><option value="convert">Convert source price</option></select></label><label>Exchange rate<input type="number" min="0.000001" step="0.000001" required value={pricingRuleDraft.exchangeRate} onChange={(event) => setPricingRuleDraft((current) => ({ ...current, exchangeRate: event.target.value }))} /></label></div>
-                  <label className="rule-checkbox"><input type="checkbox" checked={pricingRuleDraft.active !== false} onChange={(event) => setPricingRuleDraft((current) => ({ ...current, active: event.target.checked }))} /> Apply this rule on the next import</label>
-                  <label>Notes<textarea value={pricingRuleDraft.notes || ''} onChange={(event) => setPricingRuleDraft((current) => ({ ...current, notes: event.target.value }))} rows="3" placeholder="Why this category uses native MXN…" /></label>
-                  {pricingRuleDraft.storeCode === 'MX' && pricingRuleDraft.categorySlug === 'caps' && <div className="wp-repair-box"><strong>Correct the public MX CAPS catalogue</strong><p>This updates WooCommerce currency metadata so dosalga.online stops multiplying the native MXN amount by USD/MXN. Product amounts are not changed.</p><button type="button" className="btn danger" onClick={repairCapsInWordPress} disabled={repairingCaps}>{repairingCaps ? 'Updating WordPress…' : 'Apply CAPS MXN to WordPress'}</button></div>}
-                  <div className="pricing-rule-list"><strong>Saved rules</strong>{pricingRules.length ? pricingRules.map((rule) => <button type="button" key={`${rule.storeCode}-${rule.categorySlug}`} onClick={() => setPricingRuleDraft(rule)}><span>{rule.storeCode} · {rule.categorySlug}</span><small>{rule.priceMode} · {rule.sourceCurrency} → {rule.displayCurrency}</small></button>) : <small>No saved rules yet.</small>}</div>
+                <p className="history-note">Estas reglas se guardan en Railway PostgreSQL y se aplican en la próxima importación WP para evitar una doble conversión de moneda.</p>
+                {pricingRulesLoading ? <p className="history-note">Cargando reglas…</p> : <>
+                  <div className="form-grid"><label>Tienda<select value={pricingRuleDraft.storeCode} onChange={(event) => setPricingRuleDraft((current) => ({ ...current, storeCode: event.target.value }))}><option value="MX">Dosalga México</option><option value="US">Dosalga USA</option></select></label><label>Identificador de categoría<input required value={pricingRuleDraft.categorySlug} onChange={(event) => setPricingRuleDraft((current) => ({ ...current, categorySlug: event.target.value }))} placeholder="caps" /></label></div>
+                  <div className="form-grid"><label>Moneda importada / de origen<select value={pricingRuleDraft.sourceCurrency} onChange={(event) => setPricingRuleDraft((current) => ({ ...current, sourceCurrency: event.target.value }))}><option>MXN</option><option>USD</option></select></label><label>Moneda mostrada<select value={pricingRuleDraft.displayCurrency} onChange={(event) => setPricingRuleDraft((current) => ({ ...current, displayCurrency: event.target.value }))}><option>MXN</option><option>USD</option></select></label></div>
+                  <div className="form-grid"><label>Modo de precio<select value={pricingRuleDraft.priceMode} onChange={(event) => setPricingRuleDraft((current) => ({ ...current, priceMode: event.target.value }))}><option value="native">Precio original WooCommerce</option><option value="storefront">Precio mostrado en la tienda</option><option value="convert">Convertir el precio de origen</option></select></label><label>Tipo de cambio<input type="number" min="0.000001" step="0.000001" required value={pricingRuleDraft.exchangeRate} onChange={(event) => setPricingRuleDraft((current) => ({ ...current, exchangeRate: event.target.value }))} /></label></div>
+                  <label className="rule-checkbox"><input type="checkbox" checked={pricingRuleDraft.active !== false} onChange={(event) => setPricingRuleDraft((current) => ({ ...current, active: event.target.checked }))} /> Aplicar esta regla en la próxima importación</label>
+                  <label>Notas<textarea value={pricingRuleDraft.notes || ''} onChange={(event) => setPricingRuleDraft((current) => ({ ...current, notes: event.target.value }))} rows="3" placeholder="Motivo para usar el precio original en MXN…" /></label>
+                  {pricingRuleDraft.storeCode === 'MX' && pricingRuleDraft.categorySlug === 'caps' && <div className="wp-repair-box"><strong>Corregir el catálogo público CAPS MX</strong><p>Actualiza los datos de moneda en WooCommerce para que dosalga.online deje de multiplicar el precio original en MXN por USD/MXN. Los importes de los productos se conservan.</p><button type="button" className="btn danger" onClick={repairCapsInWordPress} disabled={repairingCaps}>{repairingCaps ? 'Actualizando WordPress…' : 'Aplicar CAPS MXN a WordPress'}</button></div>}
+                  <div className="pricing-rule-list"><strong>Reglas guardadas</strong>{pricingRules.length ? pricingRules.map((rule) => <button type="button" key={`${rule.storeCode}-${rule.categorySlug}`} onClick={() => setPricingRuleDraft(rule)}><span>{rule.storeCode} · {rule.categorySlug}</span><small>{rule.priceMode} · {rule.sourceCurrency} → {rule.displayCurrency}</small></button>) : <small>Todavía no hay reglas guardadas.</small>}</div>
                 </>}
               </div>
-              <div className="modal-actions"><button type="button" className="btn secondary" onClick={() => setPricingRulesOpen(false)}>Close</button><button className="btn primary" type="submit" disabled={savingPricingRule || pricingRulesLoading}>{savingPricingRule ? 'Saving…' : 'Save rule'}</button></div>
+              <div className="modal-actions"><button type="button" className="btn secondary" onClick={() => setPricingRulesOpen(false)}>Cerrar</button><button className="btn primary" type="submit" disabled={savingPricingRule || pricingRulesLoading}>{savingPricingRule ? 'Guardando…' : 'Guardar regla'}</button></div>
             </form>
           </div>
         )}
         {competitorEditor && (
           <div className="modal-backdrop" onMouseDown={(event) => event.target === event.currentTarget && setCompetitorEditor(null)}>
             <form className="modal competitor-modal" role="dialog" aria-modal="true" onSubmit={saveCompetitor}>
-              <div className="modal-head"><div><span>MANUAL MARKET PRICE · {marketFor(competitorEditor.product)}</span><h2>{competitorEditor.competitorName} comparison</h2></div><button type="button" onClick={() => setCompetitorEditor(null)} aria-label="Close"><Icon name="close" /></button></div>
+              <div className="modal-head"><div><span>PRECIO MANUAL DEL MERCADO · {marketFor(competitorEditor.product)}</span><h2>Comparación con {competitorEditor.competitorName}</h2></div><button type="button" onClick={() => setCompetitorEditor(null)} aria-label="Cerrar"><Icon name="close" /></button></div>
               <div className="modal-body">
                 <div className="competitor-product"><ProductVisual product={competitorEditor.product} /><div><strong>{competitorEditor.product.name}</strong><span>{competitorEditor.product.sku} · Dosalga {formatCurrency(competitorEditor.product.salePrice, competitorEditor.product.saleCurrency)}</span></div></div>
-                <div className="form-grid"><label>{competitorEditor.competitorName} price ({competitorEditor.product.saleCurrency})<input required min="0" type="number" step="0.01" value={competitorEditor.price} onChange={(event) => setCompetitorEditor((current) => ({ ...current, price: event.target.value }))} /></label><label>Shipping mode<select value={competitorEditor.shippingIncluded ? 'included' : 'separate'} onChange={(event) => setCompetitorEditor((current) => ({ ...current, shippingIncluded: event.target.value === 'included' }))}><option value="included">Included in price</option><option value="separate">Charged separately</option></select></label></div>
-                {!competitorEditor.shippingIncluded && <label>Shipping price ({competitorEditor.product.saleCurrency})<input required min="0" type="number" step="0.01" value={competitorEditor.shippingCost} onChange={(event) => setCompetitorEditor((current) => ({ ...current, shippingCost: event.target.value }))} /></label>}
-                <label>Product link (optional)<input type="url" value={competitorEditor.url} onChange={(event) => setCompetitorEditor((current) => ({ ...current, url: event.target.value }))} placeholder={`https://${competitorEditor.competitorName.toLowerCase()}...`} /></label>
-                <p className="history-note">Every save creates a dated price snapshot in Railway. MX and US values remain separate.</p>
+                <div className="form-grid"><label>Precio de {competitorEditor.competitorName} ({competitorEditor.product.saleCurrency})<input required min="0" type="number" step="0.01" value={competitorEditor.price} onChange={(event) => setCompetitorEditor((current) => ({ ...current, price: event.target.value }))} /></label><label>Modalidad de envío<select value={competitorEditor.shippingIncluded ? 'included' : 'separate'} onChange={(event) => setCompetitorEditor((current) => ({ ...current, shippingIncluded: event.target.value === 'included' }))}><option value="included">Incluido en el precio</option><option value="separate">Cobrado por separado</option></select></label></div>
+                {!competitorEditor.shippingIncluded && <label>Costo de envío ({competitorEditor.product.saleCurrency})<input required min="0" type="number" step="0.01" value={competitorEditor.shippingCost} onChange={(event) => setCompetitorEditor((current) => ({ ...current, shippingCost: event.target.value }))} /></label>}
+                <label>Enlace del producto (opcional)<input type="url" value={competitorEditor.url} onChange={(event) => setCompetitorEditor((current) => ({ ...current, url: event.target.value }))} placeholder={`https://${competitorEditor.competitorName.toLowerCase()}...`} /></label>
+                <p className="history-note">Cada registro crea un historial de precio con fecha en Railway. Los valores MX y US se mantienen separados.</p>
               </div>
-              <div className="modal-actions"><button type="button" className="btn secondary" onClick={() => setCompetitorEditor(null)}>Cancel</button><button className="btn primary" type="submit" disabled={savingCompetitor}>{savingCompetitor ? 'Saving…' : 'Save comparison'}</button></div>
+              <div className="modal-actions"><button type="button" className="btn secondary" onClick={() => setCompetitorEditor(null)}>Cancelar</button><button className="btn primary" type="submit" disabled={savingCompetitor}>{savingCompetitor ? 'Guardando…' : 'Guardar comparación'}</button></div>
             </form>
           </div>
         )}

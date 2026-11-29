@@ -4,9 +4,9 @@ import AuthLayout from '@/components/AuthLayout';
 
 export default function AccountPage() {
   return (
-    <AuthLayout title="Mon compte" wide>
+    <AuthLayout title="Mi cuenta" wide>
       <UserProfile routing="path" path="/account" />
-      <Link className="auth-back" href="/">Retour à l’admin</Link>
+      <Link className="auth-back" href="/">Volver a la administración</Link>
     </AuthLayout>
   );
 }

@@ -28,8 +28,8 @@ test('the grouped price editor explains all-variation publication and keeps old 
   const product = { id: 'parent', name: 'Pants', saleCurrency: 'MXN', salePrice: 295, wooVariationCount: 42,
     wooVariationDrafts: [{ id: 'child', sku: 'PANTS-XL', proposal: { price: 395, currency: 'MXN' } }] };
   const html = render(CjPriceCell, { product });
-  assert.match(html, /42 variantes de ce produit/);
-  assert.match(html, /Brouillons conservés par variante \(1\)/);
+  assert.match(html, /42 variantes de este producto/);
+  assert.match(html, /Borradores conservados por variante \(1\)/);
   assert.match(html, /PANTS-XL/);
   assert.match(html, /395\.00/);
   assert.match(html, /value="295"/);
@@ -46,7 +46,7 @@ test('catalogue renders saved shipping and CJ variant costs when the parent fiel
   const shipping = render(VariantFreight, { product });
   assert.match(cost, /\$3\.50 USD – \$4\.00 USD/);
   assert.match(shipping, /\$5\.75 USD – \$6\.70 USD/);
-  assert.match(shipping, /2\/2 variantes confirmées/);
+  assert.match(shipping, /2\/2 variantes confirmadas/);
   assert.doesNotMatch(cost + shipping, /\$0\.00/);
 });
 
@@ -54,12 +54,12 @@ test('unlisted drafts show missing sale prices and indicative costs without pres
   const product = { salePrice: 0, sourcePrice: 0, saleCurrency: 'MXN', cjCostUsd: 0,
     cjCatalogCostUsd: 4.5, catalogIntake: { needsWooListing: true } };
   const price = render(RailwayPriceCell, { product }) + render(SalePriceCell, { product, audit: { saleUsd: 0 } });
-  assert.match(price, /Prix à définir/);
-  assert.match(price, /à lister dans WooCommerce/);
-  assert.doesNotMatch(price, /0\.00|Prix final|Devise à vérifier/);
+  assert.match(price, /Precio por definir/);
+  assert.match(price, /agregar a WooCommerce/);
+  assert.doesNotMatch(price, /0\.00|Precio final|Moneda por revisar/);
   const cost = render(CjCostCell, { product });
-  assert.match(cost, /Coût à confirmer/);
-  assert.match(cost, /Catalogue CJ : \$4\.50 USD · indicatif/);
+  assert.match(cost, /Costo por confirmar/);
+  assert.match(cost, /Catálogo CJ: \$4\.50 USD · indicativo/);
 });
 
 test('existing validated sale prices retain their amounts, currency and publication history', () => {
@@ -68,10 +68,10 @@ test('existing validated sale prices retain their amounts, currency and publicat
   const registry = render(RailwayPriceCell, { product });
   const sale = render(SalePriceCell, { product, audit: { saleUsd: 33.56 }, publishedCurrent: true });
   assert.match(registry, /MX\$650\.00 MXN/);
-  assert.match(registry, /Devise vérifiée par produit/);
-  assert.match(sale, /Old: MX\$600\.00 MXN/);
+  assert.match(registry, /Moneda verificada por producto/);
+  assert.match(sale, /Anterior: MX\$600\.00 MXN/);
   assert.match(sale, /\$33\.56 USD/);
-  assert.match(sale, /Prix publié dans WooCommerce/);
+  assert.match(sale, /Precio publicado en WooCommerce/);
 });
 
 test('the price editor shows the existing price even without CJ costs and never substitutes a calculated suggestion', () => {
@@ -79,19 +79,19 @@ test('the price editor shows the existing price even without CJ costs and never 
     minDeliveryDays: 7, maxDeliveryDays: 14, cjCostUsd: 0, shippingUsd: 0 };
   for (const item of [product, { ...product, cjCostUsd: 1, shippingUsd: 3, exchangeRate: 19.69 }]) {
     const editor = render(CjPriceCell, { product: item });
-    assert.match(editor, /aria-label="WooCommerce price for Cotton shirt"[^>]*value="350"/);
+    assert.match(editor, /aria-label="Precio WooCommerce de Cotton shirt"[^>]*value="350"/);
   }
   const unpriced = render(CjPriceCell, { product: { ...product, salePrice: 0 } });
-  assert.match(unpriced, /aria-label="WooCommerce price for Cotton shirt"[^>]*value=""/);
+  assert.match(unpriced, /aria-label="Precio WooCommerce de Cotton shirt"[^>]*value=""/);
 });
 
 test('a saved draft is visible separately from the current sale price until publication', () => {
   const product = { name: 'Cotton shirt', salePrice: 350, saleCurrency: 'MXN',
     cjPriceProposal: { price: 420, currency: 'MXN', savedAt: '2026-11-26T12:00:00Z' } };
-  assert.match(render(CjPriceCell, { product }), /aria-label="WooCommerce price for Cotton shirt"[^>]*value="420"/);
+  assert.match(render(CjPriceCell, { product }), /aria-label="Precio WooCommerce de Cotton shirt"[^>]*value="420"/);
   const sale = render(SalePriceCell, { product, audit: { saleUsd: 17.78 } });
   assert.match(sale, /MX\$350\.00 MXN/);
-  assert.match(sale, /Brouillon : MX\$420\.00 MXN · non publié/);
+  assert.match(sale, /Borrador: MX\$420\.00 MXN · sin publicar/);
 });
 
 test('source changes require review without claiming that the confirmed WooCommerce price was never published', () => {
@@ -99,9 +99,9 @@ test('source changes require review without claiming that the confirmed WooComme
     cjPriceProposal: { price: 350, currency: 'MXN', savedAt: 'saved' },
     wooPricePublication: { state: 'woo_verified', price: 350, currency: 'MXN', proposalSavedAt: 'saved' } };
   const sale = render(SalePriceCell, { product, audit: { saleUsd: 17.78 }, publishedCurrent: false });
-  assert.match(sale, /Prix publié dans WooCommerce/);
-  assert.match(sale, /Données source à revérifier/);
-  assert.doesNotMatch(sale, /non publié/);
+  assert.match(sale, /Precio publicado en WooCommerce/);
+  assert.match(sale, /Datos de origen por revisar de nuevo/);
+  assert.doesNotMatch(sale, /sin publicar/);
 });
 
 test('the screenshot US draft keeps its saved price and offers a concrete listing step instead of a failing publish action', () => {
@@ -112,17 +112,17 @@ test('the screenshot US draft keeps its saved price and offers a concrete listin
       shippingIncluded: true, minDeliveryDays: 5, maxDeliveryDays: 11 } };
   const html = render(CjPriceCell, { product });
   assert.match(html, /value="30"/);
-  assert.match(html, /Aucune fiche WooCommerce US liée/);
-  assert.match(html, /Ouvrir CJ/);
+  assert.match(html, /No hay una ficha WooCommerce US vinculada/);
+  assert.match(html, /Abrir CJ/);
   assert.match(html, /value="draft"/);
   assert.doesNotMatch(html, /value="publish"/);
-  assert.doesNotMatch(html, /publication WooCommerce requise/);
-  assert.match(render(RailwayPriceCell, { product }), /Brouillon · à lister/);
+  assert.doesNotMatch(html, /pendiente de publicar en WooCommerce/);
+  assert.match(render(RailwayPriceCell, { product }), /Borrador · agregar/);
 
   const linked = render(CjPriceCell, { product: { ...product, id: 'wp-dosalga-usa-456' } });
   assert.match(linked, /value="30"/);
   assert.match(linked, /value="publish"/);
-  assert.doesNotMatch(linked, /Aucune fiche WooCommerce/);
+  assert.doesNotMatch(linked, /No hay una ficha WooCommerce/);
 });
 
 test('CJ drafts can retain a manual price without showing a WooCommerce publication action', () => {
@@ -131,7 +131,7 @@ test('CJ drafts can retain a manual price without showing a WooCommerce publicat
   const html = render(CjPriceCell, { product });
   assert.match(html, /value="draft"/);
   assert.doesNotMatch(html, /value="publish"/);
-  assert.match(html, /Aucune fiche WooCommerce MX liée/);
+  assert.match(html, /No hay una ficha WooCommerce MX vinculada/);
 });
 
 test('linked products keep their publication action while frozen and archived products keep only draft editing', () => {
