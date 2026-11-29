@@ -99,3 +99,14 @@ test('missing FX or freight is never displayed as a zero conversion', () => {
   assert.equal(freightRouteAmounts({ exchangeRate: 18 }, variant, null).shippingMxn, null);
   assert.equal(freightRouteAmounts({ exchangeRate: 18 }, variant, { shippingCost: 0 }).shippingMxn, 0);
 });
+
+test('a known variant cost remains the margin cost before freight is quoted, instead of the old parent cost', () => {
+  const luggage = { saleCurrency: 'MXN', salePrice: 1550.18, exchangeRate: 19.7203,
+    cjCostUsd: 83.04, cjOriginalCostUsd: 83.04, shippingIncluded: true, shippingUsd: 0,
+    variantFreight: { method: '', variants: [{ vid: 'luggage', cjCostUsd: 75.34, routes: [] }] } };
+  const margin = calculateProductMargin(luggage);
+  assert.ok(Math.abs(margin.cjCostUsd - 75.34) < 1e-8);
+  assert.equal(margin.variantFreightComplete, false);
+  assert.ok(margin.profit > 0);
+  assert.equal(luggage.cjCostUsd, 83.04, 'the historical parent data is preserved');
+});

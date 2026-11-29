@@ -32,7 +32,7 @@ test('catalogue puts red products ahead of reviewed and published products acros
  assert.equal(productRowClass(review), 'source-review-row');
  assert.equal(productRowClass(published), 'price-success-row');
 });
-test('critical issues remain red even after publication or a source update', () => {
+test('changed prices and unreviewed source updates remain red until the current price is confirmed', () => {
  const criticalPublished = { ...published, salePrice: 34 };
  const criticalSource = { ...base, pendingSourceChanges: true };
  assert.equal(productRowClass(criticalPublished), 'price-alert-row');
@@ -54,7 +54,7 @@ test('a published price with normal delivered margin is not red because the bare
  const expensive = { ...item, salePrice: 1000, wooPricePublication: { ...item.wooPricePublication, price: 1000 } };
  assert.ok(productAudit(expensive).issues.some(issue => issue.code === 'large-gap'));
  assert.equal(productAudit(expensive).critical, false);
- assert.equal(productRowClass(expensive), 'source-review-row');
+ assert.equal(productRowClass(expensive), 'price-success-row');
  const loss = { ...item, salePrice: 80 };
  assert.equal(productAudit(loss).critical, true);
  assert.equal(productRowClass(loss), 'price-alert-row');

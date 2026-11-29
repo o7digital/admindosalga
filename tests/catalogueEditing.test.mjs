@@ -3,14 +3,14 @@ import assert from 'node:assert/strict';
 import { retainCatalogueRows, createCatalogueReadGuard } from '../lib/catalogueEditing.mjs';
 import { compareCataloguePriority } from '../lib/productAlerts.mjs';
 
-test('publication and refresh preserve the working list even after the edited row leaves the review filter', () => {
+test('publication and refresh remove the edited row when it no longer belongs in the review queue', () => {
   const reviewed = { id: 'edited', saleCurrency: 'MXN', salePrice: 350, status: 'approved' };
   const urgent = { id: 'other', saleCurrency: 'MXN', salePrice: 0, status: 'review' };
   const products = [urgent, reviewed];
   const matching = products.filter(product => product.status === 'review').sort(compareCataloguePriority);
-  const rows = retainCatalogueRows(products, matching, ['edited', 'other']);
-  assert.deepEqual(rows.map(product => product.id), ['edited', 'other']);
-  assert.equal(rows[0].salePrice, 350);
+  const rows = retainCatalogueRows(products, matching, ['edited', 'other'], product => product.status === 'review');
+  assert.deepEqual(rows.map(product => product.id), ['other']);
+  assert.equal(reviewed.salePrice, 350);
   assert.deepEqual(retainCatalogueRows(products, matching).map(product => product.id), ['other']);
 });
 

@@ -2,8 +2,9 @@ import VariantFreight from '@/components/VariantFreight';
 import { freightShippingTotal } from '@/lib/variantFreight.mjs';
 import { productAudit, compareCataloguePriority, isPublishedCurrent, productRowClass, catalogueMetrics } from '@/lib/productAlerts.mjs';
 import { needsWooListing, wooListingIdentity } from '@/lib/wooListing.mjs';
+import { canRetainCatalogueRow, catalogueTabCounts, matchesCatalogueTab } from '@/lib/catalogueView.mjs';
 import { createCatalogueRefresher } from '@/lib/catalogueRefresh.mjs';
-import { createCatalogueReadGuard, retainCatalogueRows } from '@/lib/catalogueEditing.mjs';
+import { applyWooPricePublication, createCatalogueReadGuard, retainCatalogueRows } from '@/lib/catalogueEditing.mjs';
 import { convertSourcePrice, normalizeWooPrice } from '@/lib/wooPricing.mjs';
 import Head from 'next/head';
 import CjPriceCell from '@/components/CjPriceCell';
@@ -121,13 +122,6 @@ function normalizeProduct(product) {
 function marketFor(product) {
   if (product.stores?.length > 1 || product.siteId === 'both') return 'Both';
   return product.siteId === 'dosalga-usa' ? 'USA' : 'México';
-}
-
-function needsProductReview(product, audit) {
-  return product.pendingSourceChanges || product.stock <= 10
-    || Boolean(product.cjChangeReport?.length)
-    || audit?.critical
-    || calculateProductMargin(product).marginRate < 0.25;
 }
 
 function ProductVisual({ product }) {
@@ -496,12 +490,10 @@ export default function ProductControl({ user }) {
 
   const catalogueScope = JSON.stringify([market, productTab, query, category, shippingFilter, marginFilter]);
   const retainedIds = retainedCatalogue?.scope === catalogueScope ? retainedCatalogue.ids : null;
-  const filtered = useMemo(() => retainCatalogueRows(products, catalogFiltered.filter((product) => {
-    if (productTab === 'active') return product.status === 'approved' || product.status === 'ordered';
-    if (productTab === 'review') return needsProductReview(product, productAudits.get(product));
-    if (productTab === 'drafts') return product.status === 'review';
-    return true;
-  }), retainedIds || []), [catalogFiltered, productAudits, productTab, products, retainedIds]);
+  const tabCounts = useMemo(() => catalogueTabCounts(catalogFiltered), [catalogFiltered]);
+  const filtered = useMemo(() => retainCatalogueRows(products,
+    catalogFiltered.filter(product => matchesCatalogueTab(product, productTab)), retainedIds || [],
+    product => canRetainCatalogueRow(product, productTab)), [catalogFiltered, productTab, products, retainedIds]);
 
   const retainWorkingCatalogue = () => setRetainedCatalogue(current => current?.scope === catalogueScope
     ? current : { scope: catalogueScope, ids: filtered.map(product => product.id) });
@@ -520,9 +512,8 @@ export default function ProductControl({ user }) {
 
 
   const metrics = useMemo(() => {
-    const attention = filtered.filter(product => !product.archived && needsProductReview(product, productAudits.get(product))).length;
-    return { ...catalogueMetrics(filtered), attention };
-  }, [filtered, productAudits]);
+    return { ...catalogueMetrics(catalogFiltered), attention: tabCounts.review };
+  }, [catalogFiltered, tabCounts]);
 
   const routeSummary = useMemo(() => {
     const routes = new Map();
@@ -719,24 +710,11 @@ export default function ProductControl({ user }) {
   };
 
   const confirmWooPricePublication = (productId, publication) => {
-    setProducts((current) => current.map((product) => product.id === productId ? {
-      ...product,
-      previousSalePrice: publication.previousPrice,
-      salePrice: publication.price,
-      pendingSourceChanges: publication.pendingSourceChanges ?? product.pendingSourceChanges,
-      status: 'approved',
-      catalogIntake: product.catalogIntake ? { ...product.catalogIntake, state: 'approved' } : undefined,
-      priceRegistry: product.priceRegistry ? { ...product.priceRegistry,
-        finalPrice: publication.price, finalCurrency: publication.currency,
-        exchangeRate: publication.exchangeRate ?? product.exchangeRate,
-        decisionSource: 'admin-woo-publication', verified: true,
-      } : product.priceRegistry,
-      wooPricePublication: publication,
-      shippingIncluded: publication.shippingIncluded ?? product.shippingIncluded,
-      minDeliveryDays: publication.minDeliveryDays ?? product.minDeliveryDays,
-      maxDeliveryDays: publication.maxDeliveryDays ?? product.maxDeliveryDays,
-    } : product));
-    notify('WooCommerce price updated and verified · CJ unchanged');
+    setProducts((current) => current.map((product) => product.id === productId
+      ? applyWooPricePublication(product, publication) : product));
+    notify(publication.pendingSourceChanges
+      ? 'Prix publié · nouvelles données source à vérifier'
+      : 'Vente validée · produit déplacé dans la liste verte « Validés »');
   };
 
   const saveProduct = async (event) => {
@@ -1083,10 +1061,11 @@ export default function ProductControl({ user }) {
 
             {activeView === 'Products' && <section className="catalog-card">
               <div className="catalog-head"><div className="tabs" role="tablist" aria-label="Product status filters">
-                <button type="button" role="tab" aria-selected={productTab === 'all'} className={`tab ${productTab === 'all' ? 'active' : ''}`} onClick={() => selectProductTab('all')}>All products <span>{catalogFiltered.length}</span></button>
-                <button type="button" role="tab" aria-selected={productTab === 'active'} className={`tab ${productTab === 'active' ? 'active' : ''}`} onClick={() => selectProductTab('active')}>Active <span>{catalogFiltered.filter((p) => p.status === 'approved' || p.status === 'ordered').length}</span></button>
-                <button type="button" role="tab" aria-selected={productTab === 'review'} className={`tab alert-tab ${productTab === 'review' ? 'active' : ''}`} onClick={() => selectProductTab('review')}>⚠ Needs review <span>{catalogFiltered.filter(product => needsProductReview(product, productAudits.get(product))).length}</span></button>
-                <button type="button" role="tab" aria-selected={productTab === 'drafts'} className={`tab draft-tab ${productTab === 'drafts' ? 'active' : ''}`} onClick={() => selectProductTab('drafts')}>Drafts <span>{catalogFiltered.filter((p) => p.status === 'review').length}</span></button>
+                <button type="button" role="tab" aria-selected={productTab === 'all'} className={`tab ${productTab === 'all' ? 'active' : ''}`} onClick={() => selectProductTab('all')}>Produits avec prix <span>{tabCounts.all}</span></button>
+                <button type="button" role="tab" aria-selected={productTab === 'active'} className={`tab validated-tab ${productTab === 'active' ? 'active' : ''}`} onClick={() => selectProductTab('active')}>Validés <span>{tabCounts.active}</span></button>
+                <button type="button" role="tab" aria-selected={productTab === 'review'} className={`tab alert-tab ${productTab === 'review' ? 'active' : ''}`} onClick={() => selectProductTab('review')}>À vérifier <span>{tabCounts.review}</span></button>
+                <button type="button" role="tab" aria-selected={productTab === 'unpriced'} className={`tab draft-tab ${productTab === 'unpriced' ? 'active' : ''}`} onClick={() => selectProductTab('unpriced')}>Produits sans prix <span>{tabCounts.unpriced}</span></button>
+                <button type="button" role="tab" aria-selected={productTab === 'blocked'} className={`tab ${productTab === 'blocked' ? 'active' : ''}`} onClick={() => selectProductTab('blocked')}>Bloqués <span>{tabCounts.blocked}</span></button>
               </div><button className="export" onClick={exportCsv}><Icon name="upload" /> Export CSV</button></div>
               <div className="filters">
                 <label className="search-box"><Icon name="search" /><input value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Search product, SKU or brand" /></label>
@@ -1094,7 +1073,7 @@ export default function ProductControl({ user }) {
                 <label className="select-wrap"><select value={shippingFilter} onChange={(event) => setShippingFilter(event.target.value)}><option>All shipping</option><option>Included</option><option>Separate</option></select><Icon name="chevron" size={15} /></label>
                 <label className="select-wrap"><select value={marginFilter} onChange={(event) => setMarginFilter(event.target.value)}><option>All margins</option><option>Under 35%</option><option>35% and up</option></select><Icon name="chevron" size={15} /></label>
                 <div className="daily-fx-badge">{fx?.rate ? <><a href={fx.sourceUrl} target="_blank" rel="noreferrer">Taux officiel DOF · 1 USD = {Number(fx.rate).toFixed(4)} MXN</a><small>1 MXN = {(1 / Number(fx.rate)).toFixed(6)} USD · Dernière publication : {fx.date}</small><small>{fx.stale ? '⚠ Actualisation indisponible · dernier taux récupéré' : 'Actualisation automatique · vérification chaque heure'}</small></> : 'Taux officiel DOF indisponible'}</div>
-                <span className="result-count">{filtered.length} produits · {retainedIds ? 'Ordre conservé pendant vos modifications' : 'Rouges en priorité'}</span>
+                <span className="result-count">{filtered.length} produits · {retainedIds ? 'Ordre conservé pendant vos modifications' : productTab === 'blocked' ? 'Vente bloquée' : productTab === 'unpriced' ? 'Prix de vente à définir' : 'À vérifier en priorité'}</span>
                 {retainedIds && <button type="button" className="btn secondary" onClick={() => { setRetainedCatalogue(null); setProductPage(1); }}>Actualiser le classement</button>}
               </div>
               <CataloguePagination {...paginationProps} />
