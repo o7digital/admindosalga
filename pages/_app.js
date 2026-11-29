@@ -3,10 +3,11 @@ import { frFR } from '@clerk/localizations';
 import '@/styles/globals.css';
 
 export default function App({ Component, pageProps }) {
-  if (!process.env.NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY) return <Component {...pageProps} />;
+  if (!process.env.NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY || !pageProps.clerkProxyUrl) return <Component {...pageProps} />;
   return (
     <ClerkProvider
       {...pageProps}
+      proxyUrl={pageProps.clerkProxyUrl}
       localization={{
         ...frFR,
         signIn: { ...frFR.signIn, start: { ...frFR.signIn.start, subtitle: 'pour accéder à l’administration Dosalga' } },

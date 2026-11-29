@@ -16,6 +16,7 @@
   "dependencies": {
     "@clerk/localizations": "^3.37.11",
     "@clerk/nextjs": "^6.39.9",
+    "@clerk/shared": "3.48.1",
     "next": "13.5.11",
     "pg": "^8.16.3",
     "react": "18.2.0",

@@ -28,10 +28,16 @@ Configuration :
    `olivier.steineur@gmail.com`.
 2. Copier `.env.example` vers `.env.local` et renseigner
    `NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY` et `CLERK_SECRET_KEY`, issues de la même instance.
+
 3. Ajouter ces deux variables dans Vercel pour Preview (branche `dev`). Pour la
    production, configurer les clés de l’instance Clerk de production et ses domaines
    selon le guide de déploiement Clerk, puis redéployer : la clé publique est intégrée
    au bundle lors du build.
+
+Les requêtes de connexion Clerk et le retour Google passent par `/__clerk` sur
+le domaine Dosalga. Le middleware transmet uniquement vers l’instance configurée,
+avec sa clé côté serveur, et conserve les redirections et cookies de connexion.
+Les routes d’administration gardent leur contrôle de session et d’email autorisé.
 
 Le middleware vérifie la session Clerk ; le tableau de bord et chaque API contrôlent
 également la session et le compte côté serveur. Seule une adresse principale vérifiée

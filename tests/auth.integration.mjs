@@ -13,10 +13,17 @@ async function request(path, { cookie, headers, ...options } = {}) {
   });
 }
 
-for (const path of ['/', '/account', '/account/security', '/access-denied']) {
+for (const path of ['/', '/account', '/account/security', '/access-denied', '/__clerk-lookalike']) {
   const result = await request(path);
   assert.ok([302, 307].includes(result.status), `${path}: anonymous visitors must be redirected`);
   assert.match(result.headers.get('location'), /sign-in/);
+}
+if (configured) {
+  const result = await request('/__clerk/v1/environment');
+  assert.equal(result.status, 200, 'the browser must reach Clerk through the application origin before login');
+  assert.match(result.headers.get('cache-control'), /private, no-store/);
+  assert.equal(result.headers.get('clerk-secret-key'), null);
+  assert.ok((await result.json()).auth_config);
 }
 for (const path of ['/sign-in', '/sign-in?unavailable=1', '/sign-up', '/sign-up?unavailable=1', '/sign-up/verify-email-address']) {
   const result = await request(path);
