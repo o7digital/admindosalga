@@ -1,5 +1,6 @@
 import { convertSourcePrice, normalizeWooPrice } from '../lib/wooPricing.mjs';
 import { getPricingRules, pricingRuleForProduct } from '../lib/pricingRules';
+import { isWooVariation } from '../lib/wooCatalogue.mjs';
 
 export const storeSources = [
   {
@@ -47,7 +48,7 @@ const fetchStoreProducts = async (source) => {
       url.searchParams.set('per_page', '100');
     }
     url.searchParams.set('page', String(page));
-    if (!catalogUrl) url.searchParams.set('_fields', 'id,name,permalink,sku,prices,images,categories,is_in_stock,low_stock_remaining');
+    if (!catalogUrl) url.searchParams.set('_fields', 'id,name,type,parent_id,variations,permalink,sku,prices,images,categories,is_in_stock,low_stock_remaining');
 
     const response = await fetch(url.toString(), {
       headers: { Accept: 'application/json' },
@@ -127,6 +128,9 @@ export const mapWooProduct = (product, source, rules = []) => {
 
   return {
     id: `wp-${source.id}-${product.id}`,
+    wooType: product.type || '',
+    wooParentId: Number(product.parent_id) || null,
+    wooVariationIds: (product.variations || []).map(item => Number(item?.id ?? item)).filter(id => id > 0),
     siteId: source.id,
     stores: [source.id],
     sku: String(product.sku || `WP-${product.id}`).trim(),
@@ -182,7 +186,7 @@ export const importWordPressStores = async () => {
     const products = await fetchStoreProducts(source);
     return {
       source,
-      products: products.map((product) => normalizeWooPrice(mapWooProduct(product, source, pricingRules))),
+      products: products.filter(product => !isWooVariation(product)).map((product) => normalizeWooPrice(mapWooProduct(product, source, pricingRules))),
     };
   }));
 

@@ -139,6 +139,16 @@ Le bouton enregistre un brouillon. « Review & update WooCommerce » met ensuite
 produit simple ou toutes ses variations dans la boutique correspondante, puis relit chaque
 prix pour le vérifier. Cette opération ne modifie jamais CJ.
 
+Les variantes WooCommerce (tailles, couleurs, styles) sont rattachées à leur produit
+principal dans le tableau, sans supprimer les anciennes lignes enregistrées. Les anciens
+brouillons par variante restent consultables dans l’éditeur de prix du parent ; ils ne
+remplacent pas son prix. Le regroupement utilise les identifiants WooCommerce ou le lien
+exact du parent, jamais le nom ou un préfixe SKU. Les imports ignorent désormais les
+variantes comme fiches indépendantes. Une ancienne fiche de variante encore ouverte
+publie uniquement via `/products/<parent_id>/variations/<id>`, après vérification du
+parent. La publication du parent traite toutes les pages de variantes par lots de 100
+et refuse une confirmation partielle ou un prix non relu.
+
 La [documentation CJ Shop](https://developers.cjdropshipping.com/en/api/api2/api/shop.html)
 documente `saveProduct` et `saveVariantBatch` pour enregistrer les produits/prix de boutique
 dans CJ. La publication écrit ensuite dans WooCommerce via son API REST et vérifie chaque

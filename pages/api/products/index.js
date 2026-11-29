@@ -1,5 +1,6 @@
 import { withAuth } from '@/lib/adminAuth';
 import { normalizeWooPrice } from '@/lib/wooPricing.mjs';
+import { groupWooCatalogue } from '@/lib/wooCatalogue.mjs';
 import fs from 'fs/promises';
 import path from 'path';
 import {
@@ -79,7 +80,7 @@ async function handler(req, res) {
       const products = databaseIsAvailable() ? await listDatabaseProducts() : await readProducts();
       // The official rate has its own endpoint. A slow DOF response must not
       // delay the catalogue; return each product's saved rate here.
-      const normalized = products.map(normalizeWooPrice);
+      const normalized = groupWooCatalogue(products.map(normalizeWooPrice));
       return res.status(200).json({ products: normalized, source: databaseIsAvailable() ? 'postgresql' : 'json' });
     }
 

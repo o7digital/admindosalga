@@ -24,6 +24,17 @@ const VariantFreight = loadComponent('VariantFreight').default;
 const CjPriceCell = loadComponent('CjPriceCell').default;
 const render = (component, props) => renderToStaticMarkup(React.createElement(component, props));
 
+test('the grouped price editor explains all-variation publication and keeps old child drafts separate', () => {
+  const product = { id: 'parent', name: 'Pants', saleCurrency: 'MXN', salePrice: 295, wooVariationCount: 42,
+    wooVariationDrafts: [{ id: 'child', sku: 'PANTS-XL', proposal: { price: 395, currency: 'MXN' } }] };
+  const html = render(CjPriceCell, { product });
+  assert.match(html, /42 variantes de ce produit/);
+  assert.match(html, /Brouillons conservés par variante \(1\)/);
+  assert.match(html, /PANTS-XL/);
+  assert.match(html, /395\.00/);
+  assert.match(html, /value="295"/);
+});
+
 test('catalogue renders saved shipping and CJ variant costs when the parent fields are zero', () => {
   const product = { cjCostUsd: 0, shippingUsd: 0, variantFreight: {
     origin: 'CN', destination: 'México', method: 'CJ', variants: [

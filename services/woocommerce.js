@@ -1,3 +1,5 @@
+import { isWooVariation } from '../lib/wooCatalogue.mjs';
+
 const requestTimeoutMs = Number(process.env.WOO_REQUEST_TIMEOUT_MS) || 20000;
 
 const configFor = (market) => {
@@ -40,11 +42,11 @@ const money = (price) => Number(price).toFixed(2);
 export const getWooCatalogPage = async (market, page = 1) => {
   const params = new URLSearchParams({
     page: String(page), per_page: '100', status: 'any', orderby: 'id', order: 'asc',
-    _fields: 'id,name,sku,status,permalink,price,regular_price,sale_price,images,categories,stock_status,stock_quantity,date_created,date_modified,meta_data',
+    _fields: 'id,name,type,parent_id,variations,sku,status,permalink,price,regular_price,sale_price,images,categories,stock_status,stock_quantity,date_created,date_modified,meta_data',
   });
   const products = await request(market, `/products?${params}`);
   if (!Array.isArray(products)) throw new Error(`WooCommerce ${market} returned an invalid catalogue.`);
-  return { products, hasMore: products.length === 100 };
+  return { products: products.filter(product => !isWooVariation(product)), hasMore: products.length === 100 };
 };
 
 const currencyMetaKeys = {
@@ -123,6 +125,19 @@ const currencySettings = (identity, { currency, sourceCurrency, displayCurrency,
   return { sourceCurrency: normalizedSource, displayCurrency: normalizedDisplay, exchangeRate: normalizedExchangeRate(exchangeRate) };
 };
 
+const listWooVariations = async (market, productId) => {
+  const variations = [];
+  for (let page = 1; ; page += 1) {
+    const batch = await request(market, `/products/${encodeURIComponent(productId)}/variations?per_page=100${page > 1 ? `&page=${page}` : ''}`);
+    if (!Array.isArray(batch)) throw new Error('WooCommerce returned invalid product variations.');
+    if (batch.some(item => variations.some(existing => String(existing.id) === String(item.id)))) {
+      throw new Error('WooCommerce repeated a page of variations. No complete review is available.');
+    }
+    variations.push(...batch);
+    if (batch.length < 100) return variations;
+  }
+};
+
 export const reviewWooPrice = async (identity, expectedSku = '') => {
   const product = await request(identity.market, `/products/${encodeURIComponent(identity.productId)}`);
   const dashboardSku = String(expectedSku || '').trim();
@@ -132,8 +147,23 @@ export const reviewWooPrice = async (identity, expectedSku = '') => {
   }
 
   let targets;
-  if (product.type === 'variable') {
-    const variations = await request(identity.market, `/products/${encodeURIComponent(identity.productId)}/variations?per_page=100`);
+  if (product.type === 'variation') {
+    const parentId = Number(product.parent_id);
+    if (!Number.isSafeInteger(parentId) || parentId <= 0) throw new Error('WooCommerce did not identify the parent of this variation. No change was made.');
+    const parent = await request(identity.market, `/products/${parentId}`);
+    if (parent.type !== 'variable' || parent.status !== 'publish' || parent.catalog_visibility === 'hidden') {
+      throw new Error('WooCommerce parent product is not a visible published variable product. No change was made.');
+    }
+    const variation = await request(identity.market, `/products/${parentId}/variations/${encodeURIComponent(identity.productId)}`);
+    assertExpectedSku(variation, expectedSku);
+    if (String(variation.id) !== String(identity.productId) || variation.status !== 'publish') {
+      throw new Error('WooCommerce did not confirm the published variation under its parent. No change was made.');
+    }
+    return { productType: 'variation', parentId, productName: product.name,
+      targets: [{ id: variation.id, sku: variation.sku || dashboardSku, title: variation.name || product.name, price: variation.price }],
+      parentMetaData: parent.meta_data || [], variationMetaData: variation.meta_data || [] };
+  } else if (product.type === 'variable') {
+    const variations = await listWooVariations(identity.market, identity.productId);
     if (!Array.isArray(variations) || variations.length === 0) {
       return { productType: 'simple', productName: product.name, targets: [{ id: product.id, sku: product.sku || dashboardSku, title: product.name, price: product.price }], emptyVariable: true, parentMetaData: product.meta_data || [] };
     }
@@ -151,8 +181,22 @@ export const publishWooPrice = async (identity, price, expectedSku = '', setting
   const update = { regular_price: money(price), sale_price: '' };
   const updatedVariations = [];
   let verifiedParent;
+  const parentPath = `/products/${encodeURIComponent(review.parentId || identity.productId)}`;
 
-  if (review.productType === 'variable') {
+  if (review.productType === 'variation') {
+    await request(identity.market, parentPath, { method: 'PUT', body: JSON.stringify({ meta_data }) });
+    const variationPath = `${parentPath}/variations/${encodeURIComponent(identity.productId)}`;
+    await request(identity.market, variationPath, {
+      method: 'PUT', body: JSON.stringify({ ...update,
+        meta_data: wooCurrencyMetaUpdates(review.variationMetaData, sourceCurrency, currency, exchangeRate) }),
+    });
+    const verified = await request(identity.market, variationPath);
+    if (String(verified.id) !== String(identity.productId)
+      || !wooCurrencyMetaMatches(verified.meta_data, sourceCurrency, currency, exchangeRate)) {
+      throw new Error('WooCommerce did not confirm the variation identity and currency metadata.');
+    }
+    updatedVariations.push({ id: verified.id, sku: verified.sku || '', price: verified.price });
+  } else if (review.productType === 'variable') {
     // Currency belongs to the parent product even when amounts live on its
     // variations. Set it first so the storefront cannot multiply a newly
     // published local-currency amount using stale parent metadata.
@@ -160,11 +204,14 @@ export const publishWooPrice = async (identity, price, expectedSku = '', setting
       method: 'PUT',
       body: JSON.stringify({ meta_data }),
     });
-    await request(identity.market, `/products/${encodeURIComponent(identity.productId)}/variations/batch`, {
-      method: 'POST',
-      body: JSON.stringify({ update: review.targets.map(variation => ({ id: variation.id, ...update })) }),
-    });
-    const verified = await request(identity.market, `/products/${encodeURIComponent(identity.productId)}/variations?per_page=100`);
+    for (let offset = 0; offset < review.targets.length; offset += 100) {
+      const batch = await request(identity.market, `${parentPath}/variations/batch`, {
+        method: 'POST',
+        body: JSON.stringify({ update: review.targets.slice(offset, offset + 100).map(variation => ({ id: variation.id, ...update })) }),
+      });
+      if (batch?.update?.some(item => item.error)) throw new Error('WooCommerce rejected a variation price. The publication is incomplete.');
+    }
+    const verified = await listWooVariations(identity.market, identity.productId);
     const targetIds = new Set(review.targets.map(variation => String(variation.id)));
     verified.filter(variation => targetIds.has(String(variation.id))).forEach(variation => {
       updatedVariations.push({ id: variation.id, sku: variation.sku || '', price: variation.price });
@@ -177,10 +224,14 @@ export const publishWooPrice = async (identity, price, expectedSku = '', setting
     updatedVariations.push({ id: verifiedParent.id, sku: verifiedParent.sku || updated.sku, price: verifiedParent.price });
   }
 
-  verifiedParent ||= await request(identity.market, `/products/${encodeURIComponent(identity.productId)}`);
+  verifiedParent ||= await request(identity.market, parentPath);
   const currencyVerified = wooCurrencyMetaMatches(verifiedParent.meta_data, sourceCurrency, currency, exchangeRate);
   if (!currencyVerified) {
     throw new Error('WooCommerce did not confirm the Railway currency metadata. The price publication could not be verified.');
+  }
+  if (updatedVariations.length !== review.targets.length
+    || review.targets.some(target => !updatedVariations.some(item => String(item.id) === String(target.id) && Number(item.price) === Number(price)))) {
+    throw new Error('WooCommerce did not confirm the new price on every product or variation.');
   }
 
   return { productType: review.productType, updated: updatedVariations, sourceCurrency, currency, exchangeRate, currencyVerified };

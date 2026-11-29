@@ -1,6 +1,6 @@
 import test, { afterEach, beforeEach } from 'node:test';
 import assert from 'node:assert/strict';
-import { publishWooPrice, reconcileWooProductCurrencies } from '../services/woocommerce.js';
+import { getWooCatalogPage, publishWooPrice, reconcileWooProductCurrencies, reviewWooPrice } from '../services/woocommerce.js';
 
 const mxIdentity = productId => ({ productId: String(productId), market: 'MX', currency: 'MXN' });
 const usIdentity = productId => ({ productId: String(productId), market: 'US', currency: 'USD' });
@@ -173,4 +173,89 @@ test('reconciliation rejects oversized or duplicate identity batches before any 
     identity: mxIdentity(100 + index),
   }));
   await assert.rejects(reconcileWooProductCurrencies(oversized, { maxListings: 25 }), /limited to 25 listings/);
+});
+
+test('historical individual variation publication uses its verified parent endpoint and leaves sibling prices untouched', async () => {
+  const calls = [];
+  const variation = { id: 38790, type: 'variation', parent_id: 38788, sku: 'PANTS-XL', status: 'publish', price: '295' };
+  global.fetch = queuedFetch([
+    { path: '/wp-json/wc/v3/products/38790', reply: variation },
+    { path: '/wp-json/wc/v3/products/38788', reply: { id: 38788, type: 'variable', status: 'publish', catalog_visibility: 'visible', meta_data: [] } },
+    { path: '/wp-json/wc/v3/products/38788/variations/38790', reply: variation },
+    { method: 'PUT', path: '/wp-json/wc/v3/products/38788', reply: { id: 38788 } },
+    { method: 'PUT', path: '/wp-json/wc/v3/products/38788/variations/38790', reply: variation },
+    { path: '/wp-json/wc/v3/products/38788/variations/38790', reply: { ...variation, price: '395', meta_data: currencyMeta('MXN', 'MXN', 17.49) } },
+    { path: '/wp-json/wc/v3/products/38788', reply: { id: 38788, meta_data: currencyMeta('MXN', 'MXN', 17.49) } },
+  ], calls);
+  const result = await publishWooPrice(mxIdentity(38790), 395, 'PANTS-XL', { currency: 'MXN' });
+  assert.equal(result.productType, 'variation');
+  assert.deepEqual(result.updated, [{ id: 38790, sku: 'PANTS-XL', price: '395' }]);
+  assert.equal(calls[4].body.regular_price, '395.00');
+  assert.equal(calls[3].body.regular_price, undefined);
+  assert.ok(!calls.some(call => call.method !== 'GET' && call.path.endsWith('/products/38790')));
+  assert.ok(!calls.some(call => call.path.includes('/batch')));
+});
+
+test('variation review refuses a hidden parent or an unverified child before sending any writes', async () => {
+  for (const hidden of [true, false]) {
+    const calls = [];
+    const variation = { id: 2, type: 'variation', parent_id: 1, sku: 'CHILD', status: 'publish' };
+    global.fetch = queuedFetch([
+      { path: '/wp-json/wc/v3/products/2', reply: variation },
+      { path: '/wp-json/wc/v3/products/1', reply: { id: 1, type: 'variable', status: 'publish', catalog_visibility: hidden ? 'hidden' : 'visible' } },
+      ...(!hidden ? [{ path: '/wp-json/wc/v3/products/1/variations/2', reply: { ...variation, id: 3 } }] : []),
+    ], calls);
+    await assert.rejects(publishWooPrice(mxIdentity(2), 395, 'CHILD'), hidden ? /parent product/ : /published variation/);
+    assert.ok(calls.every(call => call.method === 'GET'));
+  }
+});
+
+test('a parent with more than 100 variations reviews, publishes and verifies every page in bounded batches', async () => {
+  const variations = Array.from({ length: 103 }, (_, index) => ({ id: index + 2, sku: `V-${index}`, price: '650' }));
+  const calls = [];
+  const first = '/wp-json/wc/v3/products/1/variations?per_page=100';
+  const second = `${first}&page=2`;
+  global.fetch = queuedFetch([
+    { path: '/wp-json/wc/v3/products/1', reply: { id: 1, type: 'variable', status: 'publish', catalog_visibility: 'visible' } },
+    { path: first, reply: variations.slice(0, 100) }, { path: second, reply: variations.slice(100) },
+    { method: 'PUT', path: '/wp-json/wc/v3/products/1', reply: { id: 1 } },
+    { method: 'POST', path: '/wp-json/wc/v3/products/1/variations/batch', reply: {} },
+    { method: 'POST', path: '/wp-json/wc/v3/products/1/variations/batch', reply: {} },
+    { path: first, reply: variations.slice(0, 100) }, { path: second, reply: variations.slice(100) },
+    { path: '/wp-json/wc/v3/products/1', reply: { id: 1, meta_data: currencyMeta('MXN', 'MXN', 17.49) } },
+  ], calls);
+  const result = await publishWooPrice(mxIdentity(1), 650, '', { currency: 'MXN' });
+  assert.equal(result.updated.length, 103);
+  assert.deepEqual(calls.filter(call => call.method === 'POST').map(call => call.body.update.length), [100, 3]);
+});
+
+test('missing variation readback never reports a partially published parent as verified', async () => {
+  global.fetch = queuedFetch([
+    { path: '/wp-json/wc/v3/products/1', reply: { id: 1, type: 'variable', status: 'publish' } },
+    { path: '/wp-json/wc/v3/products/1/variations?per_page=100', reply: [{ id: 2 }, { id: 3 }] },
+    { method: 'PUT', path: '/wp-json/wc/v3/products/1', reply: { id: 1 } },
+    { method: 'POST', path: '/wp-json/wc/v3/products/1/variations/batch', reply: {} },
+    { path: '/wp-json/wc/v3/products/1/variations?per_page=100', reply: [{ id: 2, price: '650' }] },
+    { path: '/wp-json/wc/v3/products/1', reply: { id: 1, meta_data: currencyMeta('MXN', 'MXN', 17.49) } },
+  ], []);
+  await assert.rejects(publishWooPrice(mxIdentity(1), 650, '', { currency: 'MXN' }), /every product or variation/);
+});
+
+test('a full page of variation imports still advances the catalogue cursor', async () => {
+  global.fetch = async url => {
+    const fields = new URL(url).searchParams.get('_fields').split(',');
+    assert.ok(fields.includes('type') && fields.includes('parent_id') && fields.includes('variations'));
+    return response(Array.from({ length: 100 }, (_, index) => ({ id: index + 2, type: 'variation', parent_id: 1 })));
+  };
+  assert.deepEqual(await getWooCatalogPage('MX', 2), { products: [], hasMore: true });
+});
+
+test('a repeated variation page cannot be treated as a complete review', async () => {
+  const variations = Array.from({ length: 100 }, (_, index) => ({ id: index + 2 }));
+  global.fetch = queuedFetch([
+    { path: '/wp-json/wc/v3/products/1', reply: { id: 1, type: 'variable', status: 'publish' } },
+    { path: '/wp-json/wc/v3/products/1/variations?per_page=100', reply: variations },
+    { path: '/wp-json/wc/v3/products/1/variations?per_page=100&page=2', reply: variations },
+  ], []);
+  await assert.rejects(reviewWooPrice(mxIdentity(1)), /repeated a page/);
 });

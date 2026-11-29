@@ -59,6 +59,21 @@ test('empty or unavailable snapshots leave existing approvals untouched', async 
   }
 });
 
+test('snapshot intake excludes variations instead of importing size and colour rows as products', async () => {
+  let saved;
+  const result = await intakeMexicanCatalog({
+    query: async () => ({ rows: [
+      { payload: { id: 1, type: 'variable', parent_id: 0 } },
+      { payload: { id: 2, type: 'variation', parent_id: 1 } },
+      { payload: { id: 3, permalink: 'https://shop.test/product/pants/?attribute_size=XL' } },
+    ] }),
+    mapProduct: payload => ({ id: payload.id }),
+    saveProducts: async products => { saved = products; return products; },
+  });
+  assert.equal(result.importedCount, 1);
+  assert.deepEqual(saved.map(product => product.id), [1]);
+});
+
 test('concurrent intake reports only rows actually inserted and surfaces database failures', async () => {
   const result = await intakeMexicanCatalog({
     query: async () => ({ rows: [{ payload: { id: 1 } }] }),
