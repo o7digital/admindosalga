@@ -11,7 +11,7 @@ const clerk = clerkMiddleware(async (auth, request) => {
   if (isPublicRoute(request)) return NextResponse.next();
   const { userId } = await auth();
   if (userId) return NextResponse.next();
-  if (request.nextUrl.pathname.startsWith('/api/')) return unauthorized(401, 'Veuillez vous connecter.');
+  if (request.nextUrl.pathname.startsWith('/api/')) return unauthorized(401, 'Inicia sesión.');
   const url = new URL('/sign-in', request.url);
   url.searchParams.set('next', `${request.nextUrl.pathname}${request.nextUrl.search}`);
   return NextResponse.redirect(url);
@@ -23,7 +23,7 @@ export default function middleware(request, event) {
   if (request.nextUrl.pathname === '/api/catalog/sync' && request.method === 'GET') return NextResponse.next();
   if (isClerkConfigured()) return clerk(request, event);
   if (isPublicRoute(request)) return NextResponse.next();
-  if (request.nextUrl.pathname.startsWith('/api/')) return unauthorized(503, 'Connexion temporairement indisponible.');
+  if (request.nextUrl.pathname.startsWith('/api/')) return unauthorized(503, 'Inicio de sesión temporalmente no disponible.');
   return NextResponse.redirect(new URL('/sign-in?unavailable=1', request.url));
 }
 

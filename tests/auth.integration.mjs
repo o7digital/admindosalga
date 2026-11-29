@@ -36,6 +36,7 @@ for (const path of ['/sign-in', '/sign-in?unavailable=1', '/sign-up', '/sign-up?
 for (const path of ['/api/products', '/api/auth/session', '/api/health']) {
   const result = await request(path);
   assert.equal(result.status, anonymousStatus, path);
+  assert.match((await result.json()).message, configured ? /^Inicia sesión\./ : /^Inicio de sesión temporalmente no disponible\./);
   assert.match(result.headers.get('cache-control'), /private, no-store/);
   assert.equal((await request(path, { cookie: `dosalga_admin_session=${'f'.repeat(64)}` })).status, anonymousStatus, 'legacy cookies must not authorize requests');
   const bypass = await request(path, { headers: { 'x-middleware-subrequest': 'middleware:middleware:middleware:middleware:middleware' } });
