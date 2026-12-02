@@ -1,4 +1,4 @@
-const labels = { name: 'Nombre', sku: 'SKU', image: 'Imagen', category: 'Categoría', price: 'Precio de la tienda', currency: 'Moneda de la tienda',
+const labels = { name: 'Nombre', subtitle: 'Subtítulo', sku: 'SKU', image: 'Imagen', category: 'Categoría', price: 'Precio de la tienda', currency: 'Moneda de la tienda',
   costUsd: 'Costo del catálogo CJ en USD (indicativo)', status: 'Estado en la tienda', stock: 'Inventario', stockStatus: 'Disponibilidad' };
 const statuses = { publish: 'Publicado', draft: 'Borrador', pending: 'Pendiente', private: 'Privado', trash: 'Papelera',
   instock: 'Disponible', outofstock: 'Agotado', onbackorder: 'Sobre pedido' };

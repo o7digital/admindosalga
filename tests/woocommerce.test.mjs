@@ -245,6 +245,7 @@ test('a full page of variation imports still advances the catalogue cursor', asy
   global.fetch = async url => {
     const fields = new URL(url).searchParams.get('_fields').split(',');
     assert.ok(fields.includes('type') && fields.includes('parent_id') && fields.includes('variations'));
+    assert.ok(fields.includes('short_description'), 'subtitles must be imported for catalogue filters');
     return response(Array.from({ length: 100 }, (_, index) => ({ id: index + 2, type: 'variation', parent_id: 1 })));
   };
   assert.deepEqual(await getWooCatalogPage('MX', 2), { products: [], hasMore: true });

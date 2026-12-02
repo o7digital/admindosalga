@@ -15,6 +15,7 @@ test('catalogue search combines words across product, subtitle and variant SKU a
     assert.equal(matchesCatalogueFilters(shirt, filter), false);
   }
   assert.deepEqual(catalogueFacets([shirt]).variations, ['Azul / XL', 'Blanco / M']);
+  assert.equal(matchesCatalogueFilters({ ...shirt, subtitle: '', catalogSources: { 'woocommerce-mx': { data: { subtitle: 'Ropa de verano' } } } }, { subtitle: 'Ropa de verano' }), true);
 });
 
 test('recent validations remain findable after a draft change or source change, ordered by last confirmation', () => {
