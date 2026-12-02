@@ -259,3 +259,32 @@ test('a repeated variation page cannot be treated as a complete review', async (
   ], []);
   await assert.rejects(reviewWooPrice(mxIdentity(1)), /repeated a page/);
 });
+
+test('distinct size prices are written and read back individually in WooCommerce', async () => {
+  const calls = [];
+  const variants = [{ id: 11, sku: 'M', price: '350.00' }, { id: 12, sku: 'XL', price: '550.00' }];
+  global.fetch = queuedFetch([
+    { path: '/wp-json/wc/v3/products/10', reply: { id: 10, sku: 'SHIRT', type: 'variable', status: 'publish' } },
+    { path: '/wp-json/wc/v3/products/10/variations?per_page=100', reply: variants },
+    { method: 'PUT', path: '/wp-json/wc/v3/products/10', reply: { id: 10 } },
+    { method: 'POST', path: '/wp-json/wc/v3/products/10/variations/batch', reply: {} },
+    { path: '/wp-json/wc/v3/products/10/variations?per_page=100', reply: variants },
+    { path: '/wp-json/wc/v3/products/10', reply: { id: 10, meta_data: currencyMeta('MXN', 'MXN', 20) } },
+  ], calls);
+  const result = await publishWooPrice(mxIdentity(10), 350, 'SHIRT', { currency: 'MXN', exchangeRate: 20,
+    variantPrices: variants.map(item => ({ ...item, price: Number(item.price) })) });
+  assert.equal(result.currencyVerified, true);
+  assert.deepEqual(calls.find(call => call.path.endsWith('/batch')).body.update.map(item => item.regular_price), ['350.00', '550.00']);
+  assert.deepEqual(result.updated.map(item => Number(item.price)), [350, 550]);
+});
+
+test('a changed variant SKU prevents every WooCommerce write', async () => {
+  const calls = [];
+  global.fetch = queuedFetch([
+    { path: '/wp-json/wc/v3/products/10', reply: { id: 10, sku: 'SHIRT', type: 'variable', status: 'publish' } },
+    { path: '/wp-json/wc/v3/products/10/variations?per_page=100', reply: [{ id: 11, sku: 'NEW' }] },
+  ], calls);
+  await assert.rejects(publishWooPrice(mxIdentity(10), 350, 'SHIRT', { currency: 'MXN',
+    variantPrices: [{ id: 11, sku: 'OLD', price: 350 }] }), /SKU/);
+  assert.ok(calls.every(call => call.method === 'GET'));
+});

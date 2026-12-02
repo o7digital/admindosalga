@@ -62,6 +62,30 @@ test('catalogue renders saved shipping and CJ variant costs when the parent fiel
   assert.doesNotMatch(cost + shipping, /\$0\.00/);
 });
 
+test('the price editor displays every known CJ row without opening freight details, even when shipping is unconfirmed', () => {
+  const product = { name: 'Mini folding drone', saleCurrency: 'MXN', salePrice: 51.95,
+    variantFreight: { method: '', variants: ['Battery', '4K Suit', 'Standard', '720P', '4K'].map((name, index) => ({
+      vid: String(index), name, sku: `DRONE-${index}`, cjCostUsd: 2 + index, routes: [],
+    })) } };
+  const html = render(CjPriceCell, { product, as: 'div' });
+  for (const item of product.variantFreight.variants) {
+    assert.ok(html.includes(item.name));
+    assert.ok(html.includes(item.sku));
+  }
+  assert.equal((html.match(/<tr>/g) || []).length, 6);
+  assert.match(html, /Por confirmar/);
+});
+
+test('a saved per-variant draft restores individual prices and labels instead of replacing them with the parent price', () => {
+  const product = { id: 'wp-dosalga-mexico-1', name: 'Camisa', saleCurrency: 'MXN', salePrice: 350,
+    cjPriceProposal: { price: 390, currency: 'MXN', savedAt: '2026-12-02T12:00:00Z', variantPrices: [
+      { id: 11, sku: 'SHIRT-M', title: 'M', price: 390 }, { id: 12, sku: 'SHIRT-XL', title: 'XL', price: 590 },
+    ] } };
+  const html = render(CjPriceCell, { product, as: 'div' });
+  assert.match(html, /aria-label="Precio de variante SHIRT-M"[^>]*value="390"/);
+  assert.match(html, /aria-label="Precio de variante SHIRT-XL"[^>]*value="590"/);
+});
+
 test('unlisted drafts show missing sale prices and indicative costs without presenting zero as a real price', () => {
   const product = { salePrice: 0, sourcePrice: 0, saleCurrency: 'MXN', cjCostUsd: 0,
     cjCatalogCostUsd: 4.5, catalogIntake: { needsWooListing: true } };

@@ -34,6 +34,7 @@ const buildProduct = (payload) => {
     cjSku: String(payload.cjSku || payload.pid || payload.sku || '').trim(),
     pid: String(payload.pid || '').trim(),
     name: String(payload.name || '').trim(),
+    subtitle: String(payload.subtitle || '').trim(),
     brand: String(payload.brand || 'Dosalga').trim(),
     category: String(payload.category || 'General').trim(),
     imageUrl: String(payload.imageUrl || '').trim(),

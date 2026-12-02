@@ -1,4 +1,5 @@
 import { isWooVariation } from '../lib/wooCatalogue.mjs';
+import { wooPriceTargets } from '../lib/variantPricing.mjs';
 
 const requestTimeoutMs = Number(process.env.WOO_REQUEST_TIMEOUT_MS) || 20000;
 
@@ -167,7 +168,7 @@ export const reviewWooPrice = async (identity, expectedSku = '') => {
     if (!Array.isArray(variations) || variations.length === 0) {
       return { productType: 'simple', productName: product.name, targets: [{ id: product.id, sku: product.sku || dashboardSku, title: product.name, price: product.price }], emptyVariable: true, parentMetaData: product.meta_data || [] };
     }
-    targets = variations.map(variation => ({ id: variation.id, sku: variation.sku || '', title: variation.name || `Variation ${variation.id}`, price: variation.price }));
+    targets = variations.map(variation => ({ id: variation.id, sku: variation.sku || '', title: variation.name || variation.attributes?.map(item => item.option).filter(Boolean).join(' / ') || `Variante ${variation.id}`, price: variation.price }));
   } else {
     targets = [{ id: product.id, sku: product.sku || dashboardSku, title: product.name, price: product.price }];
   }
@@ -176,9 +177,10 @@ export const reviewWooPrice = async (identity, expectedSku = '') => {
 
 export const publishWooPrice = async (identity, price, expectedSku = '', settings = {}) => {
   const review = await reviewWooPrice(identity, expectedSku);
+  const targets = wooPriceTargets(review.targets, price, settings.variantPrices);
   const { sourceCurrency, displayCurrency: currency, exchangeRate } = currencySettings(identity, settings);
   const meta_data = wooCurrencyMetaUpdates(review.parentMetaData, sourceCurrency, currency, exchangeRate);
-  const update = { regular_price: money(price), sale_price: '' };
+  const update = { regular_price: money(targets[0].nextPrice), sale_price: '' };
   const updatedVariations = [];
   let verifiedParent;
   const parentPath = `/products/${encodeURIComponent(review.parentId || identity.productId)}`;
@@ -207,7 +209,7 @@ export const publishWooPrice = async (identity, price, expectedSku = '', setting
     for (let offset = 0; offset < review.targets.length; offset += 100) {
       const batch = await request(identity.market, `${parentPath}/variations/batch`, {
         method: 'POST',
-        body: JSON.stringify({ update: review.targets.slice(offset, offset + 100).map(variation => ({ id: variation.id, ...update })) }),
+        body: JSON.stringify({ update: targets.slice(offset, offset + 100).map(variation => ({ id: variation.id, regular_price: money(variation.nextPrice), sale_price: '' })) }),
       });
       if (batch?.update?.some(item => item.error)) throw new Error('WooCommerce rejected a variation price. The publication is incomplete.');
     }
@@ -230,7 +232,7 @@ export const publishWooPrice = async (identity, price, expectedSku = '', setting
     throw new Error('WooCommerce did not confirm the Railway currency metadata. The price publication could not be verified.');
   }
   if (updatedVariations.length !== review.targets.length
-    || review.targets.some(target => !updatedVariations.some(item => String(item.id) === String(target.id) && Number(item.price) === Number(price)))) {
+    || targets.some(target => !updatedVariations.some(item => String(item.id) === String(target.id) && Number(item.price) === Number(target.nextPrice)))) {
     throw new Error('WooCommerce did not confirm the new price on every product or variation.');
   }
 

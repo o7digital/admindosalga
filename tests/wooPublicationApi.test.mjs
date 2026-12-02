@@ -13,7 +13,7 @@ const draft = { id: 'railway-us-import-source', siteId: 'dosalga-usa', sku: 'CJY
   marketImport: { status: 'pending_us_review', sourceWooProductId: 123 },
   cjPriceProposal: { price: 30, currency: 'USD', savedAt: 'saved' } };
 
-async function publish(product, method = 'POST') {
+async function publish(product, method = 'POST', variants = [{ id: 456 }]) {
   const calls = [];
   const dependencies = {
     '@/lib/adminAuth': { withAuth: handler => handler },
@@ -25,8 +25,11 @@ async function publish(product, method = 'POST') {
     },
     '@/services/woocommerce': {
       hasWooWriteCredentials: () => true,
-      reviewWooPrice: async () => { calls.push('review'); return { targets: [{ id: 456 }] }; },
-      publishWooPrice: async identity => { calls.push(`publish:${identity.market}:${identity.productId}`); return { currencyVerified: true, updated: [{ id: 456, price: 30 }] }; },
+      reviewWooPrice: async () => { calls.push('review'); return { targets: variants }; },
+      publishWooPrice: async (identity, price, sku, settings) => {
+        calls.push(`publish:${identity.market}:${identity.productId}`);
+        return { currencyVerified: true, updated: settings.variantPrices || [{ id: 456, price: 30 }] };
+      },
     },
   };
   const module = { exports: {} };
@@ -62,4 +65,15 @@ test('frozen and archived listings cannot stage prices or write to WooCommerce',
     assert.equal(response.statusCode, 409);
     assert.deepEqual(calls, []);
   }
+});
+
+test('the API records separate variant confirmations and rejects a missing variant before staging Railway', async () => {
+  const variantPrices = [{ id: 456, sku: 'M', price: 30 }, { id: 457, sku: 'XL', price: 45 }];
+  const product = { ...draft, id: 'wp-dosalga-usa-450', cjPriceProposal: { ...draft.cjPriceProposal, variantPrices } };
+  const success = await publish(product, 'POST', variantPrices);
+  assert.equal(success.response.statusCode, 200);
+  assert.deepEqual(success.response.body.publication.variantPrices, variantPrices);
+  const changed = await publish(product, 'POST', [...variantPrices, { id: 458, sku: 'XXL' }]);
+  assert.equal(changed.response.statusCode, 502);
+  assert.deepEqual(changed.calls, ['review']);
 });

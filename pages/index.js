@@ -1,7 +1,7 @@
-import VariantFreight from '@/components/VariantFreight';
+import CatalogueProductCard from '@/components/CatalogueProductCard';
+import { catalogueFacets, matchesCatalogueFilters, compareRecentValidation } from '@/lib/catalogueFilters.mjs';
 import { freightShippingTotal } from '@/lib/variantFreight.mjs';
-import { productAudit, compareCataloguePriority, isPublishedCurrent, productRowClass, catalogueMetrics } from '@/lib/productAlerts.mjs';
-import { needsWooListing, wooListingIdentity } from '@/lib/wooListing.mjs';
+import { productAudit, compareCataloguePriority, catalogueMetrics } from '@/lib/productAlerts.mjs';
 import { canRetainCatalogueRow, catalogueTabCounts, matchesCatalogueTab } from '@/lib/catalogueView.mjs';
 import { useAdminSession } from '@/lib/adminSessionContext';
 import { isSessionError, SESSION_EXPIRED_MESSAGE } from '@/lib/sessionFetch.mjs';
@@ -9,9 +9,6 @@ import { createCatalogueRefresher } from '@/lib/catalogueRefresh.mjs';
 import { applyWooPricePublication, createCatalogueReadGuard, retainCatalogueRows } from '@/lib/catalogueEditing.mjs';
 import { convertSourcePrice, normalizeWooPrice } from '@/lib/wooPricing.mjs';
 import Head from 'next/head';
-import CjPriceCell from '@/components/CjPriceCell';
-import { RailwayPriceCell, CjCostCell, SalePriceCell } from '@/components/ProductPriceCells';
-import CatalogSources from '@/components/CatalogSources';
 import CataloguePagination from '@/components/CataloguePagination';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import AccountMenu from '@/components/AccountMenu';
@@ -24,7 +21,6 @@ const productsPageSize = 50;
 const viewLabels = { Overview: 'Resumen', Products: 'Productos', Orders: 'Pedidos', Shipping: 'Envíos', Margins: 'Márgenes',
   'CJ Connection': 'Conexión CJ', Sponsors: 'Patrocinadores', Socios: 'Socios', 'Reporting IA': 'Informes de IA',
   'Reporting & Analytics BI': 'Informes y análisis BI' };
-const productStatusLabels = { review: 'Pendiente', approved: 'Validado', ordered: 'Pedido realizado', paused: 'Pausado', archived: 'Archivado' };
 
 const blankProduct = {
   siteId: 'dosalga-usa',
@@ -294,6 +290,11 @@ export default function ProductControl({ user }) {
   const [productTab, setProductTab] = useState('all');
   const [query, setQuery] = useState('');
   const [category, setCategory] = useState('All categories');
+  const [typeFilter, setTypeFilter] = useState('');
+  const [brandFilter, setBrandFilter] = useState('');
+  const [subtitleFilter, setSubtitleFilter] = useState('');
+  const [variationFilter, setVariationFilter] = useState('');
+  const [lastValidated, setLastValidated] = useState(null);
   const [shippingFilter, setShippingFilter] = useState('All shipping');
   const [marginFilter, setMarginFilter] = useState('All margins');
   const [fx, setFx] = useState(null);
@@ -487,23 +488,25 @@ export default function ProductControl({ user }) {
 
   const categories = useMemo(() => ['All categories', ...new Set(products.map((product) => product.category).filter(Boolean))], [products]);
 
+  const facets = useMemo(() => catalogueFacets(products.filter(product => !product.archived)), [products]);
+
   const catalogFiltered = useMemo(() => products.filter((product) => {
     if (product.archived) return false;
     const productMarket = marketFor(product);
     const margin = calculateProductMargin(product).marginRate;
-    const q = query.trim().toLowerCase();
     const marketMatch = market === 'All' || productMarket === market || productMarket === 'Both';
     const categoryMatch = category === 'All categories' || product.category === category;
     const shippingMatch = shippingFilter === 'All shipping' || (shippingFilter === 'Included' ? product.shippingIncluded : !product.shippingIncluded);
     const marginMatch = marginFilter === 'All margins' || (marginFilter === 'Under 35%' ? margin < 0.35 : margin >= 0.35);
-    const searchMatch = !q || `${product.name} ${product.brand} ${product.category} ${product.sku} ${product.cjSku} ${product.pid} ${(product.variations || []).map((variation) => `${variation.name || ''} ${variation.sku || ''}`).join(' ')}`.toLowerCase().includes(q);
+    const searchMatch = matchesCatalogueFilters(product, { query, type: typeFilter, brand: brandFilter, subtitle: subtitleFilter, variation: variationFilter });
     return marketMatch && categoryMatch && shippingMatch && marginMatch && searchMatch;
-  }).sort((a, b) => compareCataloguePriority(a, b, productAudits.get(a), productAudits.get(b))), [category, marginFilter, market, products, productAudits, query, shippingFilter]);
+  }).sort((a, b) => compareCataloguePriority(a, b, productAudits.get(a), productAudits.get(b))), [category, marginFilter, market, products, productAudits, query, shippingFilter, typeFilter, brandFilter, subtitleFilter, variationFilter]);
 
-  const catalogueScope = JSON.stringify([market, productTab, query, category, shippingFilter, marginFilter]);
+  const catalogueScope = JSON.stringify([market, productTab, query, category, shippingFilter, marginFilter, typeFilter, brandFilter, subtitleFilter, variationFilter]);
   const retainedIds = retainedCatalogue?.scope === catalogueScope ? retainedCatalogue.ids : null;
   const tabCounts = useMemo(() => catalogueTabCounts(catalogFiltered), [catalogFiltered]);
-  const filtered = useMemo(() => retainCatalogueRows(products,
+  const recentCount = useMemo(() => catalogFiltered.filter(product => matchesCatalogueTab(product, 'recent')).length, [catalogFiltered]);
+  const filtered = useMemo(() => productTab === 'recent' ? catalogFiltered.filter(product => matchesCatalogueTab(product, 'recent')).sort(compareRecentValidation) : retainCatalogueRows(products,
     catalogFiltered.filter(product => matchesCatalogueTab(product, productTab)), retainedIds || [],
     product => canRetainCatalogueRow(product, productTab)), [catalogFiltered, productTab, products, retainedIds]);
 
@@ -512,11 +515,12 @@ export default function ProductControl({ user }) {
 
   useEffect(() => { setRetainedCatalogue(null); }, [catalogueScope]);
 
-  useEffect(() => { setProductPage(1); }, [market, productTab, query, category, shippingFilter, marginFilter]);
+  useEffect(() => { setProductPage(1); }, [market, productTab, query, category, shippingFilter, marginFilter, typeFilter, brandFilter, subtitleFilter, variationFilter]);
 
   const selectProductTab = (tab) => {
     setProductTab(tab);
     setQuery('');
+    setTypeFilter(''); setBrandFilter(''); setSubtitleFilter(''); setVariationFilter('');
     setCategory('All categories');
     setShippingFilter('All shipping');
     setMarginFilter('All margins');
@@ -724,9 +728,10 @@ export default function ProductControl({ user }) {
   const confirmWooPricePublication = (productId, publication) => {
     setProducts((current) => current.map((product) => product.id === productId
       ? applyWooPricePublication(product, publication) : product));
+    setLastValidated({ id: productId, price: publication.price, currency: publication.currency });
     notify(publication.pendingSourceChanges
       ? 'Precio publicado · nuevos datos de origen por revisar'
-      : 'Venta validada · producto movido a la lista verde « Validados »');
+      : 'Venta validada · disponible en « Validados recientemente »');
   };
 
   const saveProduct = async (event) => {
@@ -1080,54 +1085,34 @@ export default function ProductControl({ user }) {
               <div className="catalog-head"><div className="tabs" role="tablist" aria-label="Filtros por estado de producto">
                 <button type="button" role="tab" aria-selected={productTab === 'all'} className={`tab ${productTab === 'all' ? 'active' : ''}`} onClick={() => selectProductTab('all')}>Productos con precio <span>{tabCounts.all}</span></button>
                 <button type="button" role="tab" aria-selected={productTab === 'active'} className={`tab validated-tab ${productTab === 'active' ? 'active' : ''}`} onClick={() => selectProductTab('active')}>Validados <span>{tabCounts.active}</span></button>
+                <button type="button" role="tab" aria-selected={productTab === 'recent'} className={`tab validated-tab ${productTab === 'recent' ? 'active' : ''}`} onClick={() => selectProductTab('recent')}>Validados recientemente <span>{recentCount}</span></button>
                 <button type="button" role="tab" aria-selected={productTab === 'review'} className={`tab alert-tab ${productTab === 'review' ? 'active' : ''}`} onClick={() => selectProductTab('review')}>Por revisar <span>{tabCounts.review}</span></button>
                 <button type="button" role="tab" aria-selected={productTab === 'unpriced'} className={`tab draft-tab ${productTab === 'unpriced' ? 'active' : ''}`} onClick={() => selectProductTab('unpriced')}>Productos sin precio <span>{tabCounts.unpriced}</span></button>
                 <button type="button" role="tab" aria-selected={productTab === 'blocked'} className={`tab ${productTab === 'blocked' ? 'active' : ''}`} onClick={() => selectProductTab('blocked')}>Bloqueados <span>{tabCounts.blocked}</span></button>
               </div><button className="export" onClick={exportCsv}><Icon name="upload" /> Exportar CSV</button></div>
-              <div className="filters">
-                <label className="search-box"><Icon name="search" /><input value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Buscar producto, SKU o marca" /></label>
+              {lastValidated && <div className="recent-validation-banner" role="status"><strong>✓ Precio validado: {formatCurrency(lastValidated.price, lastValidated.currency)}</strong><button type="button" className="btn secondary" onClick={() => selectProductTab('recent')}>Ver validados recientemente</button></div>}
+              <div className="catalogue-fx">{fx?.rate ? <><strong>1 USD = {Number(fx.rate).toFixed(4)} MXN</strong><span>1 MXN = {(1 / Number(fx.rate)).toFixed(6)} USD</span><a href={fx.sourceUrl} target="_blank" rel="noreferrer">Tipo de cambio oficial DOF · {fx.date}</a><span>{fx.stale ? 'Último tipo de cambio obtenido · actualización pendiente' : 'Actualización automática cada hora'}</span></> : <strong>Tipo de cambio oficial DOF no disponible</strong>}</div>
+              <div className="filters catalogue-filters">
+                <label className="search-box"><Icon name="search" /><input value={query} onChange={(event) => setQuery(event.target.value)} aria-label="Buscar en el catálogo" placeholder="Buscar nombre, SKU, marca, subtítulo o variante…" /></label>
                 <label className="select-wrap"><select value={category} onChange={(event) => setCategory(event.target.value)}>{categories.map((item) => <option key={item} value={item}>{item === 'All categories' ? 'Todas las categorías' : item}</option>)}</select><Icon name="chevron" size={15} /></label>
+                {[
+                  ['Tipo', typeFilter, setTypeFilter, facets.types], ['Marca', brandFilter, setBrandFilter, facets.brands],
+                  ['Subtítulo', subtitleFilter, setSubtitleFilter, facets.subtitles], ['Variación', variationFilter, setVariationFilter, facets.variations],
+                ].map(([label, value, setValue, options]) => <label className="select-wrap" key={label}><select aria-label={label} value={value} onChange={event => setValue(event.target.value)}><option value="">{label}: todos</option>{options.map(option => <option value={option} key={option}>{label === 'Tipo' && option === 'variable' ? 'Con variantes' : label === 'Tipo' && option === 'simple' ? 'Simple' : option}</option>)}</select><Icon name="chevron" size={15} /></label>)}
                 <label className="select-wrap"><select value={shippingFilter} onChange={(event) => setShippingFilter(event.target.value)}><option value="All shipping">Todos los envíos</option><option value="Included">Envío incluido</option><option value="Separate">Envío por separado</option></select><Icon name="chevron" size={15} /></label>
                 <label className="select-wrap"><select value={marginFilter} onChange={(event) => setMarginFilter(event.target.value)}><option value="All margins">Todos los márgenes</option><option value="Under 35%">Menos del 35 %</option><option value="35% and up">35 % o más</option></select><Icon name="chevron" size={15} /></label>
-                <div className="daily-fx-badge">{fx?.rate ? <><a href={fx.sourceUrl} target="_blank" rel="noreferrer">Tipo de cambio oficial DOF · 1 USD = {Number(fx.rate).toFixed(4)} MXN</a><small>1 MXN = {(1 / Number(fx.rate)).toFixed(6)} USD · Última publicación: {fx.date}</small><small>{fx.stale ? '⚠ No se pudo actualizar · último tipo de cambio obtenido' : 'Actualización automática · revisión cada hora'}</small></> : 'Tipo de cambio oficial DOF no disponible'}</div>
-                <span className="result-count">{filtered.length} productos · {retainedIds ? 'Orden conservado durante la edición' : productTab === 'blocked' ? 'Venta bloqueada' : productTab === 'unpriced' ? 'Precio de venta por definir' : 'Revisar primero'}</span>
+
+                <span className="result-count">{filtered.length} productos · {retainedIds ? 'Orden conservado durante la edición' : productTab === 'recent' ? 'Última validación primero' : productTab === 'blocked' ? 'Venta bloqueada' : productTab === 'unpriced' ? 'Precio de venta por definir' : 'Revisar primero'}</span>
+                <button type="button" className="btn secondary" onClick={() => selectProductTab(productTab)}>Limpiar filtros</button>
                 {retainedIds && <button type="button" className="btn secondary" onClick={() => { setRetainedCatalogue(null); setProductPage(1); }}>Actualizar el orden</button>}
               </div>
               <CataloguePagination {...paginationProps} />
-              <div className="table-wrap">
-                <table>
-                  <thead><tr><th className="product-col">Producto / marca</th><th>Tienda</th><th>Costo de envío · USD</th><th>Precio Railway</th><th>Costo CJ · USD</th><th>Precio de venta</th><th>Actualizar precio WooCommerce</th><th>Temu</th><th>Amazon</th><th>Ruta y plazo</th><th>Inventario</th><th>Margen</th><th>Editor</th><th>Sincronización</th><th /></tr></thead>
-                  <tbody>{pageProducts.map((product) => {
-                    const margin = calculateProductMargin(product);
-                    const percent = Math.round(margin.marginRate * 100);
-                    const audit = productAudits.get(product);
-                    const publishedCurrent = isPublishedCurrent(product);
-                    const pendingListing = needsWooListing(product);
-                    return (
-                      <tr key={product.id} className={productRowClass(product, audit)} onFocusCapture={retainWorkingCatalogue}>
-                        <td><div className="product-cell"><ProductVisual product={product} /><div><strong>{product.productUrl ? <a href={product.productUrl} target="_blank" rel="noreferrer">{product.name}</a> : product.name}</strong><span>{product.brand} · {product.sku}</span>{product.marketImport?.status === 'pending_us_review' && <small className="status review">Importado de MX · preparar precio y envío para US{product.marketImport.sourceBlocked ? ' · origen bloqueado' : ''}</small>}<small className={`status ${product.wooFrozen ? 'blocked' : product.status === 'paused' || product.status === 'review' ? 'review' : product.stock <= 10 ? 'low-stock' : ''}`}>{product.wooFrozen ? 'Bloqueado en WooCommerce' : pendingListing ? 'Borrador · agregar a WooCommerce' : productStatusLabels[product.status] || product.status}</small>{audit.issues.length > 0 && <small className="product-alert-reason">⚠ {audit.issues[0].message}</small>}<CatalogSources product={product} />{product.wooFrozen ? <span className="sale-blocked-badge">⛔ Venta bloqueada</span> : wooListingIdentity(product) && <button type="button" className="block-sale-button" disabled={blockingProductId === product.id} onClick={() => blockProductSale(product)}>{blockingProductId === product.id ? 'Bloqueando…' : 'Bloquear la venta'}</button>}</div></div></td>
-                        <td><span className={`market-badge ${marketFor(product) === 'USA' ? 'usa' : 'mexico'}`}>{marketFor(product) !== 'Both' && <span className={`flag ${marketFor(product) === 'USA' ? 'us' : 'mx'}`} />}{marketFor(product)}</span></td>
-                        <td className="shipping-cost-cell"><VariantFreight product={product} onUpdated={(id, freight) => setProducts(current => current.map(item => item.id === id ? { ...item, variantFreight: freight } : item))} /></td>
-                        <RailwayPriceCell product={product} />
-                        <CjCostCell product={product} />
-                        <SalePriceCell product={product} audit={audit} publishedCurrent={publishedCurrent} />
-                        <CjPriceCell key={`${product.id}-${product.saleCurrency}`} product={product} onSaved={savePriceProposal} onPublished={confirmWooPricePublication} disabled={syncing || importingWp} />
-                        {['Temu', 'Amazon'].map((competitorName) => {
-                          const offer = product.competitors?.[competitorName.toLowerCase()];
-                          const competitorTotal = offer ? Number(offer.price) + (offer.shippingIncluded ? 0 : Number(offer.shippingCost || 0)) : null;
-                          const difference = offer ? Number(product.salePrice) - competitorTotal : null;
-                          return <td key={competitorName} className="competitor-cell"><button type="button" onClick={() => openCompetitorEditor(product, competitorName)}><strong>{offer ? formatCurrency(offer.price, offer.currencyCode || product.saleCurrency) : '+ Agregar precio'}</strong><small className={offer?.shippingIncluded ? 'included' : 'separate'}>{offer ? (offer.shippingIncluded ? '● Envío incluido' : `○ + ${formatCurrency(offer.shippingCost, offer.currencyCode || product.saleCurrency)} de envío`) : `Manual · ${marketFor(product)}`}</small>{offer && <small>{`${difference >= 0 ? '+' : ''}${formatCurrency(difference, product.saleCurrency)} vs precio con envío`}</small>}</button></td>;
-                        })}
-                        <td><strong className="route">{product.shippingOrigin} <span>→</span> {product.shippingDestination}</strong><small>{product.transportMethod} · {product.minDeliveryDays}-{product.maxDeliveryDays} días</small></td>
-                        <td><strong className={product.stock <= 10 ? 'danger-text' : ''}>{product.stock}</strong><small>{product.stock <= 10 ? 'Inventario bajo' : 'Disponible'}</small></td>
-                        <td><div className={`margin-ring ${percent < 35 ? 'warning' : ''}`} style={{ '--margin': `${Math.max(0, Math.min(100, percent)) * 3.6}deg` }}><span>{percent}%</span></div><small>{formatCurrency(margin.profit, margin.saleCurrency)}</small><small>{margin.variantFreightComplete === true ? 'Mínimo entre variantes' : margin.variantFreightComplete === false ? 'Provisional · cotizaciones incompletas' : 'Envío por variante por revisar'}</small></td>
-                        <td><strong>{product.editor || 'Sistema'}</strong><small>{product.fxUpdatedAt ? new Date(product.fxUpdatedAt).toLocaleString('es-MX') : 'Importación'}</small></td>
-                        <td><small>{product.lastCjSyncAt ? new Date(product.lastCjSyncAt).toLocaleString('es-MX') : 'Nunca'}</small>{Boolean(product.cjChangeReport?.length) && <small className="danger-text">{product.cjChangeReport.length} cambios</small>}</td>
-                        <td><button className="row-menu" onClick={() => openEditProduct(product)} aria-label={`Editar ${product.name}`}><Icon name="dots" /></button></td>
-                      </tr>
-                    );
-                  })}{!pageProducts.length && <tr><td colSpan={15} className="empty" role="status">{productsLoading ? 'Cargando productos…' : error ? 'No se pudieron cargar los datos. Actualiza la página para reintentar.' : 'Ningún producto coincide con estos filtros.'}</td></tr>}</tbody>
-                </table>
+              <div className="catalogue-product-list">
+                {pageProducts.map(product => <CatalogueProductCard key={product.id} product={product} audit={productAudits.get(product)} market={marketFor(product)} visual={<ProductVisual product={product} />}
+                  onEdit={openEditProduct} onFocus={retainWorkingCatalogue} onSaved={savePriceProposal} onPublished={confirmWooPricePublication}
+                  onFreight={(id, freight) => setProducts(current => current.map(item => item.id === id ? { ...item, variantFreight: freight } : item))}
+                  onBlock={blockProductSale} blocking={blockingProductId === product.id} onCompetitor={openCompetitorEditor} disabled={syncing || importingWp} />)}
+                {!pageProducts.length && <p className="empty" role="status">{productsLoading ? 'Cargando productos…' : error ? 'No se pudieron cargar los datos. Actualiza la página para reintentar.' : 'Ningún producto coincide con estos filtros.'}</p>}
               </div>
               <CataloguePagination {...paginationProps} />
             </section>}
@@ -1142,6 +1127,7 @@ export default function ProductControl({ user }) {
                 <div className="cj-import"><span className="cj-mark">CJ</span><div><strong>Importar desde CJdropshipping</strong><p>Pega un enlace de producto CJ, PID o SKU para completar costos, inventario y rutas de envío.</p></div><button type="button" onClick={importCj}>Importar</button></div>
                 <label>Enlace CJ, PID o SKU<input value={editingProduct.cjProductUrl || editingProduct.pid || editingProduct.cjSku} onChange={(event) => updateField('cjProductUrl', event.target.value)} placeholder="CJNS-24018" /></label>
                 <label>Nombre del producto<input required value={editingProduct.name} onChange={(event) => updateField('name', event.target.value)} placeholder="Essential Training Set" /></label>
+                <label>Subtítulo / subcategoría<input value={editingProduct.subtitle || ''} onChange={event => updateField('subtitle', event.target.value)} /></label>
                 <div className="form-grid"><label>Tienda<select value={editingProduct.siteId} onChange={(event) => updateField('siteId', event.target.value)}><option value="dosalga-usa">Dosalga USA</option><option value="dosalga-mexico">Dosalga México</option><option value="both">Ambas tiendas</option></select></label><label>Marca<input value={editingProduct.brand} onChange={(event) => updateField('brand', event.target.value)} /></label></div>
                 <div className="form-grid"><label>Categoría<input value={editingProduct.category} onChange={(event) => updateField('category', event.target.value)} /></label><label>SKU Dosalga<input value={editingProduct.sku} onChange={(event) => updateField('sku', event.target.value)} /></label></div>
                 <div className="form-grid three"><label>Moneda de origen<select value={editingProduct.sourceCurrency} onChange={(event) => { const sourceCurrency = event.target.value; setEditingProduct((current) => ({ ...current, sourceCurrency, sourceManagedByAdmin: true, salePrice: convertSourcePrice(current.sourcePrice, sourceCurrency, current.saleCurrency, current.exchangeRate) })); }}><option>USD</option><option>MXN</option></select></label><label>Precio de origen<input type="number" step="0.01" value={editingProduct.sourcePrice} onChange={(event) => { const sourcePrice = Number(event.target.value); setEditingProduct((current) => ({ ...current, sourcePrice, sourceManagedByAdmin: true, salePrice: convertSourcePrice(sourcePrice, current.sourceCurrency, current.saleCurrency, current.exchangeRate) })); }} /></label><label>Moneda de la tienda<input value={editingProduct.saleCurrency} readOnly /></label></div>

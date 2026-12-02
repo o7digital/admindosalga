@@ -137,6 +137,7 @@ export const mapWooProduct = (product, source, rules = []) => {
     cjSku: String(product.sku || '').trim(),
     pid: String(product.sku || product.id).trim(),
     name: String(product.name || 'Untitled product').trim(),
+    subtitle: String(product.short_description || '').replace(/<[^>]*>/g, ' ').replace(/\s+/g, ' ').trim(),
     brand: String(getMeta(product, 'brand') || 'Dosalga').trim(),
     category,
     imageUrl,

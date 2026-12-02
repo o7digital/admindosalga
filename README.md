@@ -138,8 +138,25 @@ dernière proposition, une fiche active et non bloquée et un produit non archiv
 
 ## Prix WooCommerce (US / MX)
 
-La colonne « Update WooCommerce price » permet de saisir un prix de vente dans la devise
-de la fiche, de préciser si la livraison est incluse et de confirmer les délais min/max.
+Chaque fiche affiche les coûts CJ, le transport, le prix de vente et le prix Railway en
+grand, puis toutes les variantes connues directement dans la liste. « Editar un precio
+por variante » charge toutes les variantes WooCommerce et permet un prix distinct par
+taille/SKU, avec coût CJ, transport, coût total et marge sur la même ligne. Le rapprochement
+CJ utilise uniquement un SKU exact et unique ; les lignes sans correspondance restent
+visibles avec leurs coûts à confirmer. Le prix général reste disponible pour appliquer
+le même prix à toutes les variantes. La devise, la livraison incluse et les délais min/max
+se règlent sur la fiche.
+
+Les prix individuels sont conservés dans la proposition et la confirmation WooCommerce
+(`variantPrices`). La publication vérifie la liste complète des identifiants/SKU avant
+toute écriture distante et relit chaque prix. Le prix Railway du parent correspond au
+minimum des prix de variantes ; la fiche montre la fourchette de vente et la marge
+utilise chaque coût et son prix associé lorsque les SKU sont tous rapprochés.
+
+« Validados recientemente » trie les fiches par dernière confirmation persistée. Une
+nouvelle saisie ou un brouillon sur un produit précédemment validé ne le fait pas
+disparaître de cette liste ; son état courant reste indiqué. Les filtres combinent type,
+marque, sous-titre, catégorie et variation avec une recherche multi-mots sans accents.
 La suggestion vise 35 % de marge : coût produit et livraison incluse, convertis avec le
 taux de la fiche, divisés par (1 − 35 % − frais plateforme − taxes configurées), arrondis
 au centime supérieur. Sans coût CJ, ou sans coût de livraison lorsqu'elle est incluse,

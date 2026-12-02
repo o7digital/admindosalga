@@ -33,7 +33,7 @@ for (const path of ['/sign-in', '/sign-in?unavailable=1', '/sign-up', '/sign-up?
   if (configured) assert.ok(html.includes('class="clerk-auth"'), `${path}: the Clerk form must remain available after recovery`);
   assert.match(result.headers.get('cache-control'), /private, no-store/);
 }
-for (const path of ['/api/products', '/api/auth/session', '/api/health']) {
+for (const path of ['/api/products', '/api/auth/session', '/api/health', '/api/woocommerce/variants']) {
   const result = await request(path);
   assert.equal(result.status, anonymousStatus, path);
   assert.match((await result.json()).message, configured ? /^Inicia sesión\./ : /^Inicio de sesión temporalmente no disponible\./);

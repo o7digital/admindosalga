@@ -3,6 +3,7 @@ import { databaseIsAvailable, listProducts, beginWooPricePublication, finishWooP
 import { listingIdentity, sourceRevisionsMatch } from '@/lib/cjPublication.mjs';
 import { hasWooWriteCredentials, publishWooPrice, reviewWooPrice } from '@/services/woocommerce';
 import { wooPublicationBlocker } from '@/lib/wooListing.mjs';
+import { wooPriceTargets } from '@/lib/variantPricing.mjs';
 
 export const config = { maxDuration: 60 };
 
@@ -30,6 +31,7 @@ async function handler(req, res) {
     if (!hasWooWriteCredentials(identity.market)) throw new Error(`WooCommerce ${identity.market} write credentials are missing.`);
 
     const review = await reviewWooPrice(identity, product.sku);
+    const targets = wooPriceTargets(review.targets, proposal.price, proposal.variantPrices);
     if (req.method === 'GET') {
       return res.status(200).json({
         store: identity.host,
@@ -52,8 +54,10 @@ async function handler(req, res) {
       currency: product.saleCurrency,
       sourceCurrency: product.sourceCurrency,
       exchangeRate: proposal.exchangeRate || product.exchangeRate,
+      variantPrices: proposal.variantPrices,
     });
-    const verified = woo.currencyVerified && woo.updated.length > 0 && woo.updated.every(item => Number(item.price) === Number(proposal.price));
+    const verified = woo.currencyVerified && woo.updated.length === targets.length && targets.every(target =>
+      woo.updated.some(item => String(item.id) === String(target.id) && Number(item.price) === Number(target.nextPrice)));
     if (!verified) throw new Error('WooCommerce did not confirm the new price on every product or variation.');
 
     const publication = {
@@ -70,6 +74,7 @@ async function handler(req, res) {
       maxDeliveryDays: proposal.maxDeliveryDays,
       wooVerified: true,
       wooUpdated: woo.updated.length,
+      ...(proposal.variantPrices ? { variantPrices: proposal.variantPrices } : {}),
     };
     const sourceReview = await finishWooPricePublication(productId, operation, publication, product.catalogSources);
     return res.status(200).json({ publication, ...sourceReview });
