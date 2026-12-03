@@ -4,6 +4,18 @@ import assert from 'node:assert/strict';
 import { cronAuthorized, pendingCjProduct, sourceSnapshot, sourceChanges, wooRestAsStoreProduct } from '../lib/catalogSource.mjs';
 const { mapWooProduct, storeSources } = await import('../services/wordpressStores.js');
 
+test('WooCommerce imports retain the full image for inspection and zoom', () => {
+  const src = 'https://wp.example/wp-content/uploads/shirt.jpg';
+  const thumbnail = 'https://wp.example/wp-content/uploads/shirt-300x300.jpg';
+  const raw = { id: 123, images: [{ src, thumbnail }] };
+  assert.equal(mapWooProduct(raw, storeSources[0]).imageUrl, src);
+  assert.equal(mapWooProduct({ ...raw, images: [{ thumbnail }] }, storeSources[0]).imageUrl, thumbnail);
+  const before = sourceSnapshot({ imageUrl: thumbnail }, 'woocommerce-mx');
+  const after = sourceSnapshot({ imageUrl: src }, 'woocommerce-mx');
+  assert.deepEqual(sourceChanges(before, after, {}), [], 'higher image resolution does not invalidate a reviewed product');
+  assert.deepEqual(sourceChanges(before, sourceSnapshot({ imageUrl: `${src}?updated=1` }, 'woocommerce-mx'), {}), ['image']);
+});
+
 test('CJ My Products stages separate MX and US drafts without inventing sale prices, stock or shipping', () => {
   const raw = { productId: 'cj-shoe-1', sku: 'CJ-SHOE', nameEn: 'Shoe', sellPrice: '5.07', trialFreight: '0' };
   const mx = pendingCjProduct(raw, 'MX');

@@ -121,7 +121,7 @@ export const mapWooProduct = (product, source, rules = []) => {
     ? convertSourcePrice(sourcePrice, sourceCurrency, importedCurrency, importedExchangeRate)
     : Number(storePrice.toFixed(2));
   const image = Array.isArray(product.images) ? product.images[0] : product.images;
-  const imageUrl = image?.thumbnail || image?.src || '';
+  const imageUrl = image?.src || image?.thumbnail || '';
   const cjCostUsd = asNumber(getMeta(product, 'cj_cost_usd') || getMeta(product, '_cj_cost_usd') || getMeta(product, 'cj_cost') || getMeta(product, '_cj_cost'));
   const shippingUsd = asNumber(getMeta(product, 'shipping_usd') || getMeta(product, '_shipping_usd') || getMeta(product, 'shipping_cost') || getMeta(product, '_shipping_cost'));
   const now = new Date().toISOString();

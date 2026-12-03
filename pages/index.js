@@ -1,4 +1,5 @@
 import CatalogueProductCard from '@/components/CatalogueProductCard';
+import ProductImage from '@/components/ProductImage';
 import { catalogueFacets, matchesCatalogueFilters, compareRecentValidation } from '@/lib/catalogueFilters.mjs';
 import { freightShippingTotal } from '@/lib/variantFreight.mjs';
 import { productAudit, compareCataloguePriority, catalogueMetrics } from '@/lib/productAlerts.mjs';
@@ -124,33 +125,6 @@ function normalizeProduct(product) {
 function marketFor(product) {
   if (product.stores?.length > 1 || product.siteId === 'both') return 'Both';
   return product.siteId === 'dosalga-usa' ? 'USA' : 'México';
-}
-
-function ProductVisual({ product }) {
-  const [source, setSource] = useState(product.imageUrl || '');
-  const [fallbackAttempted, setFallbackAttempted] = useState(false);
-
-  useEffect(() => {
-    setSource(product.imageUrl || '');
-    setFallbackAttempted(false);
-  }, [product.id, product.imageUrl]);
-
-  const useCjFallback = () => {
-    const query = product.pid || product.cjSku || product.sku;
-    if (!fallbackAttempted && query) {
-      setFallbackAttempted(true);
-      setSource(`/api/cj/image?productId=${encodeURIComponent(product.id)}&query=${encodeURIComponent(query)}`);
-      return;
-    }
-    setSource('');
-  };
-
-  if (source) {
-    return <img className="product-photo" src={source} alt={product.name || ''} onError={useCjFallback} loading="lazy" />;
-  }
-  const category = product.category || '';
-  const key = ['Women', 'Activewear'].includes(category) ? 'set' : category === 'Accessories' ? 'bag' : category === 'Outerwear' ? 'jacket' : 'tee';
-  return <div className={`product-visual ${key}`}><span /></div>;
 }
 
 const sponsorPlacements = [
@@ -1108,7 +1082,7 @@ export default function ProductControl({ user }) {
               </div>
               <CataloguePagination {...paginationProps} />
               <div className="catalogue-product-list">
-                {pageProducts.map(product => <CatalogueProductCard key={product.id} product={product} audit={productAudits.get(product)} market={marketFor(product)} visual={<ProductVisual product={product} />}
+                {pageProducts.map(product => <CatalogueProductCard key={product.id} product={product} audit={productAudits.get(product)} market={marketFor(product)} visual={<ProductImage product={product} />}
                   onEdit={openEditProduct} onFocus={retainWorkingCatalogue} onSaved={savePriceProposal} onPublished={confirmWooPricePublication}
                   onFreight={(id, freight) => setProducts(current => current.map(item => item.id === id ? { ...item, variantFreight: freight } : item))}
                   onBlock={blockProductSale} blocking={blockingProductId === product.id} onCompetitor={openCompetitorEditor} disabled={syncing || importingWp} />)}
@@ -1167,7 +1141,7 @@ export default function ProductControl({ user }) {
             <form className="modal competitor-modal" role="dialog" aria-modal="true" onSubmit={saveCompetitor}>
               <div className="modal-head"><div><span>PRECIO MANUAL DEL MERCADO · {marketFor(competitorEditor.product)}</span><h2>Comparación con {competitorEditor.competitorName}</h2></div><button type="button" onClick={() => setCompetitorEditor(null)} aria-label="Cerrar"><Icon name="close" /></button></div>
               <div className="modal-body">
-                <div className="competitor-product"><ProductVisual product={competitorEditor.product} /><div><strong>{competitorEditor.product.name}</strong><span>{competitorEditor.product.sku} · Dosalga {formatCurrency(competitorEditor.product.salePrice, competitorEditor.product.saleCurrency)}</span></div></div>
+                <div className="competitor-product"><ProductImage product={competitorEditor.product} /><div><strong>{competitorEditor.product.name}</strong><span>{competitorEditor.product.sku} · Dosalga {formatCurrency(competitorEditor.product.salePrice, competitorEditor.product.saleCurrency)}</span></div></div>
                 <div className="form-grid"><label>Precio de {competitorEditor.competitorName} ({competitorEditor.product.saleCurrency})<input required min="0" type="number" step="0.01" value={competitorEditor.price} onChange={(event) => setCompetitorEditor((current) => ({ ...current, price: event.target.value }))} /></label><label>Modalidad de envío<select value={competitorEditor.shippingIncluded ? 'included' : 'separate'} onChange={(event) => setCompetitorEditor((current) => ({ ...current, shippingIncluded: event.target.value === 'included' }))}><option value="included">Incluido en el precio</option><option value="separate">Cobrado por separado</option></select></label></div>
                 {!competitorEditor.shippingIncluded && <label>Costo de envío ({competitorEditor.product.saleCurrency})<input required min="0" type="number" step="0.01" value={competitorEditor.shippingCost} onChange={(event) => setCompetitorEditor((current) => ({ ...current, shippingCost: event.target.value }))} /></label>}
                 <label>Enlace del producto (opcional)<input type="url" value={competitorEditor.url} onChange={(event) => setCompetitorEditor((current) => ({ ...current, url: event.target.value }))} placeholder={`https://${competitorEditor.competitorName.toLowerCase()}...`} /></label>

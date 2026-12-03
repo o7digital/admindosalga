@@ -188,6 +188,40 @@ td small { margin-top: 5px; color: #96989d; font-size: 8px; white-space: nowrap;
 .product-cell span { display: block; color: #8d8f94; margin-top: 3px; font-size: 8px; white-space: nowrap; }
 .product-visual { flex: 0 0 42px; height: 49px; position: relative; overflow: hidden; background: #eeece8; }
 .product-photo { flex: 0 0 42px; width: 42px; height: 49px; object-fit: cover; background: #eeece8; }
+.product-photo-container { flex: 0 0 132px; width: 132px; }
+.product-photo-button { width: 100%; min-height: 154px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; padding: 8px; border: 1px solid #dce1e5; border-radius: 8px; background: #f8f9fa; color: #374151; cursor: zoom-in; }
+.product-photo-button:disabled { cursor: default; }
+.product-photo-button:not(:disabled):hover { border-color: #657589; background: #f0f4f8; }
+.product-photo-button:focus-visible, .product-image-dialog button:focus-visible, .product-image-viewport:focus-visible { outline: 3px solid #3475ba; outline-offset: 3px; }
+.product-photo-button .product-photo { flex: none; width: 114px; height: 114px; object-fit: contain; background: #fff; }
+.product-cell .product-photo-caption, .product-photo-caption { display: block; margin: 0; font-size: 14px; line-height: 1.4; color: #374151; white-space: normal; text-align: center; }
+.product-photo-retry { margin-top: 8px; padding: 6px; width: 100%; border: 1px solid #dce1e5; background: white; border-radius: 6px; color: #374151; font-size: 14px; cursor: pointer; }
+.product-image-dialog { width: min(1200px, calc(100vw - 40px)); height: min(900px, calc(100dvh - 40px)); max-width: none; max-height: none; padding: 0; border: 0; border-radius: 12px; background: #fff; color: #24272c; box-shadow: 0 24px 90px #0005; }
+.product-image-dialog::backdrop { background: #111827bf; backdrop-filter: blur(3px); }
+.product-image-dialog[open] { display: flex; flex-direction: column; }
+.product-image-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 16px; padding: 18px 22px; border-bottom: 1px solid #e2e6eb; }
+.product-image-head > div { min-width: 0; }
+.product-image-head h2 { margin: 0; font-size: 20px; line-height: 1.4; overflow-wrap: anywhere; }
+.product-image-head p { margin: 6px 0 0; font-size: 14px; color: #58616b; overflow-wrap: anywhere; }
+.product-image-dialog button { min-width: 44px; min-height: 44px; border: 1px solid #dce1e5; border-radius: 6px; background: #fff; color: #273549; font-size: 24px; cursor: pointer; }
+.product-image-dialog button:disabled { opacity: .45; cursor: default; }
+.product-image-dialog .image-close { flex-shrink: 0; }
+.product-image-toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; padding: 12px 22px; }
+.product-image-toolbar output { min-width: 58px; text-align: center; font-size: 16px; font-variant-numeric: tabular-nums; }
+.product-image-toolbar .image-fit { padding: 8px 14px; font-size: 14px; }
+.product-image-viewport { flex: 1; min-height: 0; overflow: auto; overscroll-behavior: contain; background: #edf0f3; cursor: zoom-in; }
+.product-image-viewport.is-zoomed { cursor: grab; touch-action: none; }
+.product-image-viewport.is-zoomed:active { cursor: grabbing; }
+.product-image-canvas { position: relative; display: grid; place-items: center; }
+.product-image-canvas img { display: block; max-width: none; object-fit: contain; user-select: none; }
+.product-image-loading { position: absolute; margin: 0; font-size: 16px; }
+.product-image-dialog footer { padding: 12px 22px; font-size: 14px; line-height: 1.5; color: #58616b; border-top: 1px solid #e2e6eb; }
+@media (max-width: 700px) {
+  .catalogue-product .product-cell { flex-wrap: wrap; }
+  .product-image-dialog { width: calc(100vw - 16px); height: calc(100dvh - 16px); }
+  .product-image-head, .product-image-toolbar, .product-image-dialog footer { padding: 12px; }
+  .product-image-head h2 { font-size: 17px; max-height: 72px; overflow-y: auto; }
+}
 .product-cell a { color: inherit; text-decoration: none; }
 .product-cell a:hover { color: var(--red); }
 .product-visual::before, .product-visual::after, .product-visual span { content: ""; position: absolute; display: block; }
